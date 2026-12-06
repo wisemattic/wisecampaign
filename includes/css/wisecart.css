@@ -55,143 +55,437 @@ body.wisecart-open .wisecart-container {
 
 
 /* ==========================================================================
+   Colours of the drawer: one ink, two greys, hairlines and one green for "done"
+   ========================================================================== */
+
+.wisecart-container {
+    --wisecart-ink: #111827;
+    --wisecart-muted: #6b7280;
+    --wisecart-faint: #9ca3af;
+    --wisecart-line: #eceef1;
+    --wisecart-track: #e5e7eb;
+    --wisecart-ok: #15803d;
+}
+
+/* ==========================================================================
    Cart Header
    ========================================================================== */
 
 .wisecart-header {
-    background: linear-gradient(135deg, #ffffff 0%, #f9fafb 100%);
-    border-bottom: 1px solid #e5e7eb;
-    padding: 1.25rem 1.5rem;
+    padding: 18px 20px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     flex-shrink: 0;
     box-sizing: border-box;
+    background: #ffffff;
+}
+
+/* Without a progress bar, a hairline separates the header from the items */
+.wisecart-header + .wisecart-form {
+    border-top: 1px solid var(--wisecart-line);
 }
 
 .wisecart-title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: #1f2937;
     margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--wisecart-ink);
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.wisecart-title-count {
+    margin-left: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--wisecart-faint);
 }
 
 .wisecart-close-btn {
-    background: #f3f4f6;
-    border: none;
-    border-radius: 50%;
+    flex: none;
     width: 32px;
     height: 32px;
+    margin: -6px -8px -6px 0;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--wisecart-faint);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: all 0.2s ease;
-    color: #6b7280;
-    padding: 0;
+    transition: background-color 0.2s, color 0.2s;
 }
 
-.wisecart-close-btn:hover {
-    background: #e5e7eb;
-    color: #374151;
-    transform: rotate(90deg);
+.wisecart-close-btn:hover,
+.wisecart-close-btn:focus-visible {
+    background: #f3f4f6;
+    color: var(--wisecart-ink);
 }
 
 .wisecart-close-btn svg {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
 }
 
 /* ==========================================================================
-   Cart Body & Items
+   Cart Body & Items: only this part scrolls
    ========================================================================== */
 
 .wisecart-form {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
+    min-height: 0;
     overflow: hidden;
+    margin: 0;
 }
 
 .wisecart-body {
-    padding: 1.5rem;
+    padding: 0 20px 8px;
     flex-grow: 1;
     overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .wisecart-item {
     display: flex;
     align-items: flex-start;
-    gap: 1rem;
-    padding: 1rem 0;
-    border-bottom: 1px solid #f3f4f6;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--wisecart-line);
+    transition: opacity 0.2s;
 }
 
-.wisecart-item:last-child {
-    border-bottom: none;
+.wisecart-item.loading {
+    opacity: 0.5;
+    pointer-events: none;
 }
 
-.wisecart-item-image img {
-    width: 60px;
-    height: 60px;
-    object-fit: cover;
-    border-radius: 8px;
+.wisecart-item-image {
+    flex: none;
+}
+
+.wisecart-item-image a {
     display: block;
 }
 
+.wisecart-item-image img {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 10px;
+    display: block;
+    margin: 0;
+}
+
 .wisecart-item-details {
-    flex-grow: 1;
+    flex: 1;
     min-width: 0;
 }
 
 .wisecart-item-name {
-    font-weight: 600;
-    color: #1f2937;
-    text-decoration: none;
     display: block;
-    margin-bottom: 0.25rem;
-    font-size: 1rem;
-    line-height: 1.4;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--wisecart-ink);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .wisecart-item-name:hover {
-    color: #3b82f6;
+    color: var(--wisecart-ink);
+    text-decoration: underline;
 }
 
-.wisecart-item-quantity-wrapper {
+/* Variation and add-on data */
+.wisecart-item-details dl.variation {
+    margin: 2px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--wisecart-faint);
+}
+
+.wisecart-item-details dl.variation dt,
+.wisecart-item-details dl.variation dd,
+.wisecart-item-details dl.variation p {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    font-weight: 400;
+}
+
+.wisecart-item-meta {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    margin-top: 0.5rem;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--wisecart-faint);
+    font-variant-numeric: tabular-nums;
 }
 
-.wisecart-item .quantity .qty {
-    width: 60px;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
+.wisecart-qty {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    border: 1px solid var(--wisecart-line);
+    border-radius: 999px;
+    background: #ffffff;
+}
+
+.wisecart-qty .wisecart-qty-btn {
+    width: 26px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--wisecart-muted);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.wisecart-qty .wisecart-qty-btn:hover {
+    color: var(--wisecart-ink);
+    background: #f3f4f6;
+}
+
+.wisecart-qty .wisecart-qty-input {
+    width: 26px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
     text-align: center;
-    font-size: 0.9rem;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--wisecart-ink);
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.wisecart-qty .wisecart-qty-input::-webkit-outer-spin-button,
+.wisecart-qty .wisecart-qty-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.wisecart-qty .wisecart-qty-input:focus {
+    outline: none;
+}
+
+.wisecart-qty:focus-within {
+    border-color: var(--wisecart-faint);
+}
+
+.wisecart-item-each .amount,
+.wisecart-item-each bdi {
+    color: inherit;
+    font-weight: inherit;
+}
+
+/* Offer on the item, printed by other plugins: "2 more for 10% off" */
+.wisecart-item-hint {
+    margin-top: 5px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--wisecart-muted);
+}
+
+.wisecart-item-hint.is-on {
+    color: var(--wisecart-ok);
+}
+
+.wisecart-item-side {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    text-align: right;
 }
 
 .wisecart-item-price {
+    font-size: 14px;
     font-weight: 600;
-    color: #16a34a;
-    font-size: 1.1rem;
+    line-height: 1.35;
+    color: var(--wisecart-ink);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
-.wisecart-item-remove a.remove {
-    color: #ccc;
+.wisecart-item-price del {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--wisecart-faint);
+    opacity: 1;
+}
+
+.wisecart-item-price small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--wisecart-faint);
+}
+
+/* Themes style WooCommerce's a.remove as a round red cross; here it is a quiet text link */
+.wisecart-item a.remove.wisecart-item-remove {
+    display: inline-block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--wisecart-faint) !important;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-indent: 0;
     text-decoration: none;
-    font-size: 26px;
+}
+
+.wisecart-item a.remove.wisecart-item-remove::before,
+.wisecart-item a.remove.wisecart-item-remove::after {
+    content: none !important;
+    display: none !important;
+}
+
+.wisecart-item a.remove.wisecart-item-remove:hover {
+    background: none;
+    color: #dc2626 !important;
+    text-decoration: underline;
+}
+
+/* ==========================================================================
+   Suggestions: products that unlock the next reward in one add
+   ========================================================================== */
+
+.wisecart-suggestions {
+    padding: 14px 0 8px;
+}
+
+.wisecart-suggestions-title {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--wisecart-muted);
+}
+
+.wisecart-suggestions-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+}
+
+.wisecart-suggestion {
+    flex: 0 0 156px;
+    min-width: 0;
+    scroll-snap-align: start;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--wisecart-line);
+    border-radius: 12px;
+    box-sizing: border-box;
+}
+
+.wisecart-suggestion.loading {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.wisecart-suggestion-image {
+    flex: none;
+    display: block;
+}
+
+.wisecart-suggestion-image img {
+    width: 36px;
+    height: 36px;
+    object-fit: cover;
+    border-radius: 8px;
+    display: block;
+    margin: 0;
+}
+
+.wisecart-suggestion-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.wisecart-suggestion-name {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--wisecart-ink);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wisecart-suggestion-price {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--wisecart-faint);
+    font-variant-numeric: tabular-nums;
+}
+
+.wisecart-suggestion-price .amount {
+    color: inherit;
+    font-weight: inherit;
+}
+
+.wisecart-suggestion .wisecart-suggestion-add {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--wisecart-line);
+    border-radius: 50%;
+    background: #ffffff;
+    color: var(--wisecart-ink);
+    font-size: 16px;
     line-height: 1;
-    transition: color 0.2s;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: none;
+    transition: background-color 0.2s, color 0.2s;
 }
 
-.wisecart-item-remove a.remove:hover {
-    color: #d9534f;
+.wisecart-suggestion .wisecart-suggestion-add:hover,
+.wisecart-suggestion .wisecart-suggestion-add:focus-visible {
+    background: var(--wisecart-ink);
+    border-color: var(--wisecart-ink);
+    color: #ffffff;
 }
-
 
 /* ==========================================================================
    Empty Cart
@@ -239,70 +533,154 @@ body.wisecart-open .wisecart-container {
     opacity: 1;
 }
 
+
 /* ==========================================================================
-   Cart Footer & Buttons
+   Cart Footer & Buttons: stays at the bottom
    ========================================================================== */
 
 .wisecart-footer {
-    padding: 1.5rem;
-    border-top: 1px solid #e9e9e9;
-    background-color: #f9fafb;
+    padding: 14px 20px 18px;
+    border-top: 1px solid var(--wisecart-line);
+    background-color: #ffffff;
     flex-shrink: 0;
-    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.wisecart-coupon-container {
+    margin: 0 0 12px;
+}
+
+.wisecart-coupon-container summary {
+    display: inline-block;
+    font-size: 13px;
+    color: var(--wisecart-muted);
+    cursor: pointer;
+    list-style: none;
+}
+
+.wisecart-coupon-container summary::-webkit-details-marker {
+    display: none;
+}
+
+.wisecart-coupon-container summary:hover {
+    color: var(--wisecart-ink);
+    text-decoration: underline;
 }
 
 .wisecart-coupon-form {
     display: flex;
-    margin-bottom: 1.5rem;
-    gap: 0.5rem;
+    gap: 8px;
+    margin-top: 8px;
 }
 
 .wisecart-coupon-form .input-text {
-    flex-grow: 1;
-    border: 1px solid #ddd;
-    padding: 0.75rem;
-    border-radius: 8px;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 9px 12px;
+    border: 1px solid var(--wisecart-track);
+    border-radius: 10px;
+    font-size: 14px;
+    box-shadow: none;
 }
 
 .wisecart-coupon-form .button {
-    padding: 0.75rem 1.25rem;
+    margin: 0;
+    padding: 9px 16px;
     border: none;
-    background-color: #333;
-    color: white;
-    border-radius: 8px;
+    border-radius: 10px;
+    background-color: var(--wisecart-ink);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
 }
 
-.wisecart-totals {
+.wisecart-coupon-notices:empty {
+    display: none;
+}
+
+.wisecart-coupon-notices {
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+.wisecart-coupon-notices .woocommerce-error {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #dc2626;
+    list-style: none;
+}
+
+.wisecart-coupon-notices .woocommerce-error::before {
+    display: none;
+}
+
+.wisecart-totals-list {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+
+.wisecart-line {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    font-size: 1.1rem;
+    align-items: baseline;
+    gap: 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--wisecart-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.wisecart-line > span:last-child {
+    color: var(--wisecart-ink);
     font-weight: 600;
-    color: #1f2937;
-    margin-bottom: 1.5rem;
-    padding-top: 1rem;
-    border-top: 2px solid #e5e7eb;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.wisecart-line.is-saving,
+.wisecart-line.is-saving > span:last-child,
+.wisecart-line.is-saving .amount {
+    color: var(--wisecart-ok);
+}
+
+.wisecart-line.is-total {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--wisecart-ink);
+}
+
+.wisecart-line .woocommerce-remove-coupon {
+    margin-left: 4px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--wisecart-faint);
 }
 
 .wisecart-actions {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 8px;
 }
 
 .wisecart-actions .button {
     display: block;
     width: 100%;
+    margin: 0;
+    padding: 13px;
     text-align: center;
-    padding: 1rem;
-    font-size: 1rem;
+    font-size: 15px;
     font-weight: 600;
+    line-height: 1.4;
     text-decoration: none;
-    border-radius: 10px;
+    border-radius: 12px;
     cursor: pointer;
-    transition: all 0.3s;
+    transition: opacity 0.2s;
     border: none;
+    box-sizing: border-box;
 }
 
 .wisecart-checkout-button {
@@ -310,179 +688,209 @@ body.wisecart-open .wisecart-container {
     color: var(--wc-checkout-text, #ffffff);
 }
 
-.wisecart-checkout-button:hover {
-    opacity: 0.85;
-    transform: translateY(-2px);
+.wisecart-actions .wisecart-checkout-button:hover {
+    opacity: 0.9;
+    color: var(--wc-checkout-text, #ffffff);
 }
 
 .wisecart-continue-button {
+    width: 100%;
+    margin: 0;
+    padding: 10px;
+    border: none;
+    border-radius: 12px;
     background-color: var(--wc-continue-bg, #e9ecef);
     color: var(--wc-continue-text, #343a40);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: opacity 0.2s;
 }
 
 .wisecart-continue-button:hover {
-    background-color: #e2e6ea;
+    opacity: 0.85;
 }
 
+.wisecart-savings,
+.wisecart-shipping-note {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.wisecart-savings {
+    color: var(--wisecart-ok);
+    font-weight: 500;
+}
+
+.wisecart-savings .amount {
+    color: inherit;
+}
+
+.wisecart-shipping-note {
+    color: var(--wisecart-faint);
+}
 
 /* ==========================================================================
-   Reward Progress Bar
+   Progress toward the next reward: one line, a thin bar, one quiet line
    ========================================================================== */
 
-.wisecart-progress {
-    padding: 1rem 1.5rem 1.1rem;
-    background: #f9fafb;
-    border-bottom: 1px solid #e5e7eb;
+.wisecart-goal {
+    padding: 0 20px 16px;
+    border-bottom: 1px solid var(--wisecart-line);
     flex-shrink: 0;
+    background: #ffffff;
 }
 
-.wisecart-progress-message {
-    margin: 0 0 0.75rem;
-    font-size: 0.9rem;
+.wisecart-goal-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
     line-height: 1.4;
-    color: #1f2937;
+    color: var(--wisecart-ink);
 }
 
-.wisecart-progress-amount {
-    font-weight: 700;
-    color: var(--wc-checkout-bg, #28a745);
+.wisecart-goal-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    color: var(--wisecart-muted);
 }
 
-.wisecart-progress-track {
+.wisecart-goal-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.wisecart-goal-text .amount,
+.wisecart-goal-amount .amount {
+    color: inherit;
+    font-weight: inherit;
+}
+
+.wisecart-goal-amount {
+    flex: none;
+    margin-top: 1px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--wisecart-faint);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.wisecart-goal-note {
+    margin: 2px 0 0 24px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--wisecart-muted);
+}
+
+.wisecart-goal-track {
     position: relative;
-    height: 8px;
-    margin: 0 10px 0 0;
-    background: #e5e7eb;
+    height: 4px;
+    margin: 12px 4px 0 0;
     border-radius: 999px;
+    background: var(--wisecart-track);
 }
 
-.wisecart-progress-fill {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
-    background: var(--wc-checkout-bg, #28a745);
+.wisecart-goal-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: inherit;
+    background: var(--wisecart-ink);
     transition: width 0.5s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-.wisecart-progress-marker {
+.wisecart-goal-dot {
     position: absolute;
     top: 50%;
-    width: 22px;
-    height: 22px;
-    transform: translate(-50%, -50%);
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
     border-radius: 50%;
-    border: 2px solid #d1d5db;
     background: #ffffff;
-    font-size: 11px;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    box-shadow: 0 0 0 1.5px var(--wisecart-track);
+    box-sizing: border-box;
 }
 
-.wisecart-progress-marker.is-reached {
-    border-color: var(--wc-checkout-bg, #28a745);
-    box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.15);
+.wisecart-goal-dot.is-reached {
+    background: var(--wisecart-ok);
+    box-shadow: 0 0 0 1.5px var(--wisecart-ok);
 }
 
-.wisecart-progress-goals {
+.wisecart-goal-steps {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 0.75rem;
+    gap: 4px 14px;
+    margin-top: 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--wisecart-faint);
+    font-variant-numeric: tabular-nums;
 }
 
-.wisecart-progress-goal {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #6b7280;
+.wisecart-goal-steps .is-reached {
+    color: var(--wisecart-ok);
+    font-weight: 500;
+}
+
+.wisecart-goal.is-complete .wisecart-goal-head,
+.wisecart-goal.is-complete .wisecart-goal-icon {
+    color: var(--wisecart-ok);
+}
+
+.wisecart-goal.is-complete .wisecart-goal-fill {
+    background: var(--wisecart-ok);
+}
+
+/* An offer on several cart lines (wiseCampaign Pro), one quiet line under the progress bar */
+.wisecart-offer {
+    flex-shrink: 0;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--wisecart-line);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--wisecart-muted);
     background: #ffffff;
-    border: 1px solid #e5e7eb;
-    border-radius: 999px;
-    padding: 0.2rem 0.6rem;
 }
 
-.wisecart-progress-goal.is-reached {
-    color: #15803d;
-    background: #f0fdf4;
-    border-color: #bbf7d0;
+.wisecart-offer.is-on {
+    color: var(--wisecart-ok);
 }
 
-.wisecart-progress.is-complete .wisecart-progress-message {
-    color: #15803d;
+.wisecart-header + .wisecart-offer {
+    border-top: 1px solid var(--wisecart-line);
 }
 
-/* Promotions other plugins print above the items (Discount Manager banners) */
+/* Lines other plugins print above the items: wiseRewards points, Discount Manager banners */
+.wisecart-inner > .wiserewards-wisecart {
+    flex-shrink: 0;
+    margin: 12px 20px 0;
+}
+
+.wisecart-inner > .wiserewards-wisecart + .wisecart-form,
+.wisecart-promo + .wisecart-form {
+    margin-top: 12px;
+    border-top: 1px solid var(--wisecart-line);
+}
+
 .wisecart-promo {
-    padding: 1rem 1.5rem 0;
+    padding: 12px 20px 0;
     flex-shrink: 0;
 }
 
 .wisecart-promo .wise-promo-banner {
     margin: 0 !important;
-    padding: 12px 14px !important;
-    font-size: 14px !important;
-}
-
-/* ==========================================================================
-   Discounts, Savings & Total
-   ========================================================================== */
-
-.wisecart-totals + .wisecart-adjustments {
-    margin-top: -1rem;
-}
-
-.wisecart-adjustments {
-    margin-bottom: 1.5rem;
-}
-
-.wisecart-adjustment {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 1rem;
-    font-size: 0.9rem;
-    color: #4b5563;
-    padding: 0.2rem 0;
-}
-
-.wisecart-adjustment.is-saving span:last-child {
-    color: #16a34a;
-    font-weight: 600;
-}
-
-.wisecart-adjustment .woocommerce-remove-coupon {
-    font-size: 0.75rem;
-    color: #9ca3af;
-}
-
-.wisecart-grand-total {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 1.1rem;
-    color: #1f2937;
-    padding-top: 0.6rem;
-    margin-top: 0.4rem;
-    border-top: 1px dashed #d1d5db;
-}
-
-.wisecart-savings {
-    margin-top: 0.6rem;
-    padding: 0.45rem 0.75rem;
-    border-radius: 8px;
-    background: #f0fdf4;
-    color: #15803d;
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-align: center;
-}
-
-.wisecart-shipping-note {
-    margin: 0.5rem 0 0;
-    font-size: 0.75rem;
-    color: #9ca3af;
-    text-align: right;
+    padding: 10px 12px !important;
+    font-size: 13px !important;
 }
 
 /* ==========================================================================
@@ -601,6 +1009,138 @@ body.wisecart-open .wisecart-container {
 }
 
 /* ==========================================================================
+   Cart Button Designs (wc_button_design). Classic is the look above.
+   The Background colour is the accent of every design.
+   ========================================================================== */
+
+/* Soft: a light tint of the accent, the icon in the accent */
+.wisecart-trigger--design-soft {
+    background: #ffffff;
+    background: color-mix(in srgb, var(--wc-button-bg, #1f2937) 12%, #ffffff);
+    color: var(--wc-button-bg, #1f2937);
+    box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 10px 28px -8px color-mix(in srgb, var(--wc-button-bg, #1f2937) 55%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--wc-button-bg, #1f2937) 20%, transparent);
+}
+
+/* Gradient: the accent from light to deep, with a glossy top edge */
+.wisecart-trigger--design-gradient {
+    background: var(--wc-button-bg, #1f2937);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--wc-button-bg, #1f2937) 62%, #ffffff) 0%, var(--wc-button-bg, #1f2937) 55%, color-mix(in srgb, var(--wc-button-bg, #1f2937) 72%, #000000) 100%);
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--wc-button-bg, #1f2937) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Glass: frosted and see-through, for pages with photos behind the button */
+.wisecart-trigger--design-glass {
+    background: rgba(255, 255, 255, 0.62);
+    -webkit-backdrop-filter: blur(14px) saturate(1.6);
+    backdrop-filter: blur(14px) saturate(1.6);
+    color: var(--wc-button-bg, #1f2937);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+/* Outline: white with an accent border; fills in on hover */
+.wisecart-trigger--design-outline {
+    background: #ffffff;
+    color: var(--wc-button-bg, #1f2937);
+    box-shadow: inset 0 0 0 2px var(--wc-button-bg, #1f2937), 0 8px 22px rgba(0, 0, 0, 0.12);
+}
+
+.wisecart-trigger--design-outline:hover,
+.wisecart-trigger--design-outline:focus-visible {
+    background: var(--wc-button-bg, #1f2937);
+    color: var(--wc-icon-color, #ffffff);
+}
+
+/* Ring: the classic button inside a thin accent ring */
+.wisecart-trigger--design-ring {
+    box-shadow: 0 0 0 4px #ffffff, 0 0 0 6px var(--wc-button-bg, #1f2937), 0 12px 28px rgba(0, 0, 0, 0.22);
+}
+
+/* ==========================================================================
+   Cart Button Animations (wc_button_animation)
+   Every animation but "none" pops when a product is added. The others also
+   move a little while the cart has items. They use the scale, rotate and
+   translate properties, so they add to the position's own transform.
+   ========================================================================== */
+
+.wisecart-trigger.is-popping:not(.wisecart-trigger--anim-none) {
+    animation: wisecart-trigger-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.wisecart-trigger.is-popping:not(.wisecart-trigger--anim-none) .wisecart-trigger-count {
+    animation: wisecart-trigger-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s;
+}
+
+.wisecart-trigger--anim-wiggle.has-items:not(.is-popping) {
+    animation: wisecart-trigger-wiggle 6s ease-in-out infinite;
+}
+
+.wisecart-trigger--anim-float.has-items:not(.is-popping) {
+    animation: wisecart-trigger-float 3.2s ease-in-out infinite;
+}
+
+/* Pulse and glow draw on a layer behind the button, so its own shadow stays */
+.wisecart-trigger--anim-pulse::after,
+.wisecart-trigger--anim-glow::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+}
+
+.wisecart-trigger--anim-pulse.has-items::after {
+    animation: wisecart-trigger-ripple 2.6s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+.wisecart-trigger--anim-glow.has-items::after {
+    animation: wisecart-trigger-glow 2.8s ease-in-out infinite;
+}
+
+@keyframes wisecart-trigger-pop {
+    0% { scale: 1; }
+    30% { scale: 1.22; }
+    55% { scale: 0.92; }
+    75% { scale: 1.06; }
+    100% { scale: 1; }
+}
+
+/* Still most of the time, then a short shake */
+@keyframes wisecart-trigger-wiggle {
+    0%, 84%, 100% { rotate: 0deg; }
+    87% { rotate: -12deg; }
+    90% { rotate: 10deg; }
+    93% { rotate: -7deg; }
+    96% { rotate: 4deg; }
+}
+
+@keyframes wisecart-trigger-float {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -7px; }
+}
+
+@keyframes wisecart-trigger-ripple {
+    0% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0.25); box-shadow: 0 0 0 0 color-mix(in srgb, var(--wc-button-bg, #1f2937) 55%, transparent); }
+    70%, 100% { box-shadow: 0 0 0 18px transparent; }
+}
+
+@keyframes wisecart-trigger-glow {
+    0%, 100% { box-shadow: 0 0 0 0 transparent; }
+    50% { box-shadow: 0 0 24px 6px rgba(0, 0, 0, 0.2); box-shadow: 0 0 24px 6px color-mix(in srgb, var(--wc-button-bg, #1f2937) 55%, transparent); }
+}
+
+/* Shoppers who turn off motion get a still button */
+@media (prefers-reduced-motion: reduce) {
+    .wisecart-trigger,
+    .wisecart-trigger::after,
+    .wisecart-trigger .wisecart-trigger-count {
+        animation: none !important;
+    }
+}
+
+/* ==========================================================================
    Checkout View & Scrolling Fix
    ========================================================================== */
 
@@ -614,6 +1154,12 @@ body.wisecart-open .wisecart-container {
     left: 0;
     width: 100%;
     background: white;
+}
+
+/* The drawer shows its cart or its checkout (wisecart.js showCartView / showCheckoutView) */
+.wisecart-container:not(.wisecart-view-checkout) > #wisecart-checkout-content,
+.wisecart-container.wisecart-view-checkout > .wisecart-inner {
+    display: none;
 }
 
 .wisecart-checkout-header {
@@ -862,18 +1408,35 @@ body.wisecart-open .wisecart-container {
         width: 100vw;
     }
 
-    .wisecart-header,
-    .wisecart-body,
-    .wisecart-footer,
+    .wisecart-header {
+        padding: 16px 16px 12px;
+    }
+
+    .wisecart-body {
+        padding: 0 16px 8px;
+    }
+
+    .wisecart-footer {
+        padding: 12px 16px 16px;
+    }
+
     .wisecart-checkout-wrapper {
         padding: 1rem;
     }
 
-    .wisecart-progress {
-        padding: 0.85rem 1rem 1rem;
+    .wisecart-goal {
+        padding: 0 16px 14px;
+    }
+
+    .wisecart-offer {
+        padding: 10px 16px;
     }
 
     .wisecart-promo {
-        padding: 0.85rem 1rem 0;
+        padding: 12px 16px 0;
+    }
+
+    .wisecart-inner > .wiserewards-wisecart {
+        margin: 12px 16px 0;
     }
 }

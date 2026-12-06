@@ -31,6 +31,7 @@ class Settings
             'earnPoints'         => 1,
             'earnAmount'         => 1,
             'earnStatus'         => 'completed',
+            'earnRounding'       => 'down', // down, nearest, up or full (see Earning::points_for_amount)
             'earnSignup'         => true,
             'signupPoints'       => 100,
             'signupNeedsOrder'   => true,
@@ -141,6 +142,7 @@ class Settings
             'earnPoints'         => $int('earnPoints', 1, 100000),
             'earnAmount'         => $num('earnAmount', 0.01, 1000000),
             'earnStatus'         => in_array($in['earnStatus'] ?? '', ['processing', 'completed'], true) ? $in['earnStatus'] : $d['earnStatus'],
+            'earnRounding'       => in_array($in['earnRounding'] ?? '', ['down', 'nearest', 'up', 'full'], true) ? $in['earnRounding'] : $d['earnRounding'],
             'earnSignup'         => $bool('earnSignup'),
             'signupPoints'       => $int('signupPoints', 0, 1000000),
             'signupNeedsOrder'   => $bool('signupNeedsOrder'),

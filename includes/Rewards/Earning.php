@@ -65,16 +65,31 @@ class Earning
     /**
      * Points an amount spent earns, with wiseCampaign Pro's tier and campaign bonuses.
      *
+     * The rate rarely gives a whole number (4.99 at 2 points per 1 is 9.98 points); the "earnRounding"
+     * setting decides what the customer gets: down (9), nearest (10), up (10), or full only, where
+     * only each full amount counts (4 full, so 8). Keep in step with pointsFor() in the admin app.
+     *
      * @param float $amount
      * @param int   $user_id 0 for a guest.
      */
     public static function points_for_amount($amount, $user_id = 0)
     {
         $s = Settings::get();
-        if (!$s['earnPurchase'] || (float) $s['earnAmount'] <= 0) {
+        $per = (float) $s['earnAmount'];
+        if (!$s['earnPurchase'] || $per <= 0 || (float) $amount <= 0) {
             return 0;
         }
-        return (int) floor((float) $amount / (float) $s['earnAmount'] * (int) $s['earnPoints'] * self::multiplier($user_id) + 1e-6);
+        $rate = (int) $s['earnPoints'] * self::multiplier($user_id);
+        switch ($s['earnRounding'] ?? 'down') {
+            case 'full':
+                return (int) floor(floor((float) $amount / $per + 1e-6) * $rate + 1e-6);
+            case 'nearest':
+                return (int) round((float) $amount / $per * $rate);
+            case 'up':
+                return (int) ceil((float) $amount / $per * $rate - 1e-6);
+            default:
+                return (int) floor((float) $amount / $per * $rate + 1e-6);
+        }
     }
 
     /**

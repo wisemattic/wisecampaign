@@ -9,8 +9,9 @@ jQuery(document).ready(function($) {
 
     // State management
     let isCartOpen = false;
-    let checkoutInProgress = false;
-    let orderSuccess = false;
+    let checkoutForm = null;     // the drawer's checkout form, once WooCommerce's checkout script runs on it
+    let checkoutScript = null;   // promise: WooCommerce's checkout script has loaded and started
+    let checkoutLoading = false;
 
     // Check if success message should be displayed on page load
     if (sessionStorage.getItem('wisecart_order_success') === 'true') {
@@ -64,18 +65,44 @@ jQuery(document).ready(function($) {
     function closeCart() {
         isCartOpen = false;
         $('body').removeClass('wisecart-open');
-
-        // Hide checkout content to prevent conflicts
-        $('#wisecart-checkout-content').hide();
-        $('.wisecart-inner').show(); // Ensure cart view is restored
+        showCartView(); // the drawer opens on the cart next time
     }
 
     /**
-     * Show cart view (hide checkout, show cart)
+     * Cart or checkout in the drawer. A class on the drawer decides (wisecart.css), so it holds
+     * while the cart is drawn again.
      */
     function showCartView() {
-        $('#wisecart-checkout-content').hide();
-        $('.wisecart-inner').show();
+        $('#wisecart-container').removeClass('wisecart-view-checkout');
+    }
+
+    function showCheckoutView() {
+        $('#wisecart-container').addClass('wisecart-view-checkout');
+    }
+
+    /**
+     * Draws the cart in the drawer. The checkout form stays as it is: WooCommerce's checkout script
+     * is bound to it, so that form is loaded once and then refreshed.
+     */
+    function renderCart(html) {
+        const $container = $('#wisecart-container');
+        $container.children().not('#wisecart-checkout-content').remove();
+        $container.prepend(html);
+    }
+
+    /**
+     * Back to cart: the checkout may have changed it (a coupon, the shipping), so it is drawn again.
+     */
+    function backToCart() {
+        showCartView();
+        $(document.body).trigger('wc_fragment_refresh');
+    }
+
+    /**
+     * The checkout page, for when the drawer can't show the checkout.
+     */
+    function goToCheckoutPage() {
+        window.location.href = wiseCartData.checkoutPageUrl || wiseCartData.checkoutUrl;
     }
 
     /**
@@ -95,8 +122,7 @@ jQuery(document).ready(function($) {
      * Load cart content via AJAX, then run onLoaded if given
      */
     function loadCartContent(onLoaded) {
-        const $cartContainer = $('#wisecart-container');
-        $cartContainer.html('<div class="wisecart-loading">Loading cart...</div>');
+        renderCart('<div class="wisecart-loading">Loading cart...</div>');
 
         $.ajax({
             url: wiseCartData.ajax_url,
@@ -107,34 +133,78 @@ jQuery(document).ready(function($) {
             },
             success: function(response) {
                 if (response.success && response.data.data) {
-                    $cartContainer.html(response.data.data);
+                    renderCart(response.data.data);
                     bindCartEvents();
                     if (onLoaded) {
                         onLoaded();
                     }
                 } else {
-                    $cartContainer.html('<div class="wisecart-error">Failed to load cart content</div>');
+                    renderCart('<div class="wisecart-error">Failed to load cart content</div>');
                 }
             },
             error: function() {
-                $cartContainer.html('<div class="wisecart-error">Network error. Please try again.</div>');
+                renderCart('<div class="wisecart-error">Network error. Please try again.</div>');
             }
         });
     }
 
     /**
-     * Load checkout content via AJAX
+     * Runs WooCommerce's checkout script, once per page (wiseCart.php prints it without running it).
+     * It binds to the checkout form it finds, so the drawer's form must be in the page first.
+     */
+    function loadCheckoutScript() {
+        if (checkoutScript) {
+            return checkoutScript;
+        }
+        const deferred = $.Deferred();
+        checkoutScript = deferred.promise();
+        const tag = document.getElementById('wc-checkout-js');
+        const src = tag && tag.getAttribute('data-wisecart-src');
+        if (!src || typeof wc_checkout_params === 'undefined') {
+            deferred.reject();
+            return checkoutScript;
+        }
+        const script = document.createElement('script');
+        script.src = src;
+        // The script starts on jQuery's ready queue; this runs after it
+        script.onload = () => $(() => deferred.resolve());
+        script.onerror = () => deferred.reject();
+        document.body.appendChild(script);
+        return checkoutScript;
+    }
+
+    /**
+     * Shows the checkout in the drawer. WooCommerce's own checkout script runs it, so totals follow
+     * the shipping and address and payment methods work as on the checkout page.
      */
     function loadCheckoutContent() {
-        let $checkoutContainer = $('#wisecart-checkout-content');
-
-        if (!$checkoutContainer.length) {
-            $('#wisecart-container').append('<div id="wisecart-checkout-content" style="display: none;"></div>');
-            $checkoutContainer = $('#wisecart-checkout-content');
+        if (!wiseCartData.replaceCheckout) {
+            window.location.href = wiseCartData.checkoutUrl;
+            return;
         }
 
-        $('.wisecart-inner').hide();
-        $checkoutContainer.html('<div class="wisecart-loading">Loading checkout...</div>').show();
+        let $checkoutContainer = $('#wisecart-checkout-content');
+        if (!$checkoutContainer.length) {
+            $checkoutContainer = $('<div id="wisecart-checkout-content"></div>').appendTo('#wisecart-container');
+        }
+        showCheckoutView();
+
+        if (checkoutForm) {
+            if ($.contains(document, checkoutForm)) {
+                // Loaded before: WooCommerce brings totals, shipping and payment up to date with the cart
+                $(document.body).trigger('update_checkout');
+            } else {
+                // WooCommerce replaced the form (it does when the session ends); its script can't bind again
+                goToCheckoutPage();
+            }
+            return;
+        }
+
+        if (checkoutLoading) {
+            return;
+        }
+        checkoutLoading = true;
+        $checkoutContainer.html('<div class="wisecart-loading">Loading checkout...</div>');
 
         $.ajax({
             url: wiseCartData.ajax_url,
@@ -145,19 +215,29 @@ jQuery(document).ready(function($) {
             },
             timeout: 15000,
             success: function(response) {
-                if (response.success && response.data.html) {
-                    const backButton = '<div class="wisecart-checkout-header"><button class="wisecart-back-btn" type="button">← Back to Cart</button></div>';
-                    $checkoutContainer.html(backButton + response.data.html);
-                    bindCheckoutEvents();
-                } else {
-                    $checkoutContainer.html('<div class="wisecart-error">Failed to load checkout form</div>');
-                    showCartView();
+                const html = response && response.data && response.data.html;
+                if (!html) {
+                    goToCheckoutPage();
+                    return;
                 }
+                const backButton = '<div class="wisecart-checkout-header"><button class="wisecart-back-btn" type="button">← Back to Cart</button></div>';
+                $checkoutContainer.html(backButton + html);
+
+                // No form: a message instead, such as an empty cart
+                const form = $checkoutContainer.find('form.checkout')[0];
+                if (!form) {
+                    checkoutLoading = false;
+                    return;
+                }
+                loadCheckoutScript().then(function() {
+                    checkoutForm = form;
+                    checkoutLoading = false;
+                    bindCheckoutEvents($(form));
+                    // Country, state and address labels as on the checkout page, then totals for this cart
+                    $(document.body).trigger('wc_address_i18n_ready').trigger('update_checkout');
+                }, goToCheckoutPage);
             },
-            error: function() {
-                $checkoutContainer.html('<div class="wisecart-error">Failed to load checkout form</div>');
-                showCartView();
-            }
+            error: goToCheckoutPage
         });
     }
 
@@ -182,74 +262,67 @@ jQuery(document).ready(function($) {
             removeCartItem($(this));
         });
 
-        $(document).off('submit.wisecart', '.wisecart-coupon-form').on('submit.wisecart', '.wisecart-coupon-form', function(e) {
+        // The coupon field sits inside the cart form, so its button and Enter key apply it
+        $(document).off('click.wisecart', '.wisecart-apply-coupon-btn').on('click.wisecart', '.wisecart-apply-coupon-btn', function(e) {
             e.preventDefault();
-            applyCoupon($(this));
+            applyCoupon($(this).closest('.wisecart-coupon-form'));
+        });
+
+        $(document).off('keydown.wisecart', '.wisecart-coupon-form input').on('keydown.wisecart', '.wisecart-coupon-form input', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyCoupon($(this).closest('.wisecart-coupon-form'));
+            }
+        });
+
+        // The − and + next to each quantity; a short pause lets several taps become one update
+        $(document).off('click.wisecart', '.wisecart-qty-btn').on('click.wisecart', '.wisecart-qty-btn', function(e) {
+            e.preventDefault();
+            const $input = $(this).siblings('input.qty');
+            const max = parseInt($input.attr('max'), 10);
+            let qty = (parseInt($input.val(), 10) || 0) + parseInt($(this).data('step'), 10);
+            qty = Math.max(0, isNaN(max) ? qty : Math.min(max, qty));
+            $input.val(qty);
+            clearTimeout($input.data('wisecartTimer'));
+            $input.data('wisecartTimer', setTimeout(() => $input.trigger('change'), 400));
+        });
+
+        $(document).off('click.wisecart', '.wisecart-suggestion-add').on('click.wisecart', '.wisecart-suggestion-add', function(e) {
+            e.preventDefault();
+            addSuggestion($(this));
         });
 
         $(document).off('click.wisecart', '.wisecart-continue-button').on('click.wisecart', '.wisecart-continue-button', closeCart);
-        $(document).off('click.wisecart', '.wisecart-back-btn').on('click.wisecart', '.wisecart-back-btn', showCartView);
+        $(document).off('click.wisecart', '.wisecart-back-btn').on('click.wisecart', '.wisecart-back-btn', backToCart);
     }
 
     /**
-     * Bind checkout events
+     * WooCommerce's checkout script places the order. wiseCart adds its thank-you message: it shows
+     * for the set delay, then the shopper goes on to the order received page.
      */
-    function bindCheckoutEvents() {
-        $(document).off('submit.wisecart', '#wisecart-checkout-content form.checkout').on('submit.wisecart', '#wisecart-checkout-content form.checkout', function(e) {
-            e.preventDefault();
-            handleCheckoutSubmission($(this));
-        });
-    }
-
-    /**
-     * Handle checkout form submission
-     */
-    function handleCheckoutSubmission($form) {
-        if (checkoutInProgress) {
-            return;
-        }
-
-        checkoutInProgress = true;
-        const $submitButton = $form.find('#place_order');
-        const originalText = $submitButton.text();
-        $submitButton.prop('disabled', true).text('Processing...');
-
-        $('.woocommerce-error, .woocommerce-message, .woocommerce-info').remove();
-        
-        const formData = $form.serialize();
-
-        $.ajax({
-            type: 'POST',
-            url: wc_checkout_params.checkout_url,
-            data: formData,
-            dataType: 'json',
-            success: function(response) {
-                if (response.result === 'success') {
-                    orderSuccess = true;
-                    sessionStorage.setItem('wisecart_order_success', 'true');
-                    showSuccessMessage();
-
-                    if (response.redirect) {
-                        const delay = (wiseCartData.successSettings.redirectDelay || 5) * 1000;
-                        setTimeout(() => {
-                            window.location.href = response.redirect;
-                        }, delay);
-                    }
-                } else if (response.result === 'failure') {
-                    if (response.messages) {
-                        $form.prepend('<div class="woocommerce-error">' + response.messages + '</div>');
-                    }
-                    $submitButton.prop('disabled', false).text(originalText);
-                }
-            },
-            error: function(xhr, status, error) {
-                console.error('Checkout AJAX error:', error);
-                $form.prepend('<div class="woocommerce-error">An unexpected error occurred. Please try again.</div>');
-                $submitButton.prop('disabled', false).text(originalText);
-            },
-            complete: function() {
-                checkoutInProgress = false;
+    function bindCheckoutEvents($form) {
+        $form.on('checkout_place_order_success', function(e, result) {
+            if (!wiseCartData.successSettings.enabled || !result || typeof result.redirect !== 'string') {
+                return;
             }
+            const target = new URL(result.redirect, window.location.href);
+            // Payment pages elsewhere and in-page steps (such as "#confirm-…") are left to WooCommerce
+            if (target.origin !== window.location.origin || result.redirect.charAt(0) === '#') {
+                return;
+            }
+            sessionStorage.setItem('wisecart_order_success', 'true');
+            showSuccessMessage();
+            // WooCommerce goes to result.redirect next: an anchor keeps the shopper here meanwhile
+            result.redirect = '#wisecart-order-placed';
+            setTimeout(() => window.history.replaceState(null, '', window.location.pathname + window.location.search), 0);
+            setTimeout(() => {
+                window.location.href = target.href;
+            }, (wiseCartData.successSettings.redirectDelay || 5) * 1000);
+        });
+
+        // WooCommerce scrolls the page to its errors; in the drawer the checkout scrolls on its own
+        $(document.body).off('checkout_error.wisecart').on('checkout_error.wisecart', function() {
+            $('#wisecart-checkout-content .wisecart-checkout-wrapper').animate({ scrollTop: 0 }, 300);
         });
     }
 
@@ -307,7 +380,7 @@ jQuery(document).ready(function($) {
             },
             success: function(response) {
                 if (response.success) {
-                    $('#wisecart-container').html(response.data.html);
+                    renderCart(response.data.html);
                     bindCartEvents();
                      // Trigger update of other cart fragments
                     $(document.body).trigger('wc_fragment_refresh');
@@ -339,10 +412,46 @@ jQuery(document).ready(function($) {
             },
             success: function(response) {
                 if (response.success) {
-                    $('#wisecart-container').html(response.data.html);
+                    renderCart(response.data.html);
                     bindCartEvents();
                     $(document.body).trigger('wc_fragment_refresh');
                 }
+            }
+        });
+    }
+
+    /**
+     * Adds a suggested product with WooCommerce's own add-to-cart request, then shows the new cart
+     * from the fragments it returns (wiseCart.php update_cart_fragments).
+     */
+    function addSuggestion($button) {
+        const $card = $button.closest('.wisecart-suggestion');
+        $card.addClass('loading');
+
+        $.ajax({
+            url: wiseCartData.addToCartUrl,
+            type: 'POST',
+            data: {
+                product_id: $button.data('product_id'),
+                quantity: 1
+            },
+            success: function(response) {
+                if (!response || response.error) {
+                    if (response && response.product_url) {
+                        window.location.href = response.product_url;
+                    }
+                    $card.removeClass('loading');
+                    return;
+                }
+                $.each(response.fragments || {}, function(selector, html) {
+                    $(selector).replaceWith(html);
+                });
+                bindCartEvents();
+                // Lets themes and mini carts update; wiseCart is already open, so it stays as it is
+                $(document.body).trigger('added_to_cart', [response.fragments, response.cart_hash, $button]);
+            },
+            error: function() {
+                $card.removeClass('loading');
             }
         });
     }
@@ -371,8 +480,9 @@ jQuery(document).ready(function($) {
             },
             success: function(response) {
                 if (response.success) {
-                    $('#wisecart-container').html(response.data.html);
+                    renderCart(response.data.html);
                     bindCartEvents();
+                    $(document.body).trigger('wc_fragment_refresh');
                 } else {
                     const $notices = $('.wisecart-coupon-notices');
                     $notices.html(response.data.message).show();
@@ -384,8 +494,38 @@ jQuery(document).ready(function($) {
         });
     }
 
+    /**
+     * The cart button knows whether the cart has items: its idle animation only runs then.
+     */
+    function syncTrigger() {
+        const count = parseInt($('.wisecart-trigger-count').first().text(), 10) || 0;
+        $('.wisecart-trigger').toggleClass('has-items', count > 0);
+    }
+
+    /**
+     * A short pop of the cart button (and its count) when a product is added.
+     */
+    function popTrigger() {
+        const $trigger = $('.wisecart-trigger');
+        if (!$trigger.length) {
+            return;
+        }
+        $trigger.removeClass('is-popping');
+        void $trigger[0].offsetWidth; // restarts the animation when products are added quickly
+        $trigger.addClass('is-popping');
+        clearTimeout($trigger.data('wisecartPop'));
+        $trigger.data('wisecartPop', setTimeout(() => $trigger.removeClass('is-popping'), 700));
+    }
+
+    $(document.body).on('wc_fragments_refreshed wc_fragments_loaded removed_from_cart updated_wc_div', syncTrigger);
+    // WooCommerce may have swapped in a stored count before this script ran (a page from the browser cache)
+    syncTrigger();
+
     // Auto-open cart after a product is added
     $(document.body).on('added_to_cart', function() {
+        // WooCommerce swaps in the new count first
+        setTimeout(syncTrigger, 50);
+        popTrigger();
         if (wiseCartData.autoOpen) {
             setTimeout(openCart, 250);
         }

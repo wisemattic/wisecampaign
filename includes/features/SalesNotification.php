@@ -127,7 +127,7 @@ class SalesNotification
         $current = get_option($this->option_name, []);
         $settings = $this->sanitize_settings($request->get_json_params());
         // On/off has its own endpoint, so saving the form never flips it.
-        $settings['enabled'] = isset($current['enabled']) ? $current['enabled'] : '1';
+        $settings['enabled'] = isset($current['enabled']) ? $current['enabled'] : '0';
         update_option($this->option_name, $settings);
 
         return rest_ensure_response(['success' => true, 'settings' => $this->get_settings_for_admin()]);
@@ -414,16 +414,33 @@ class SalesNotification
         return ['url' => WISECAMPAIGN_DIR_URL . 'images/fe/wc_logo.png', 'type' => 'product'];
     }
 
+    /**
+     * Whether notifications are switched on. New installs start off; stores that had them on
+     * before 2.2.1 got "on" saved for them (LiveDefaults).
+     */
+    private function is_live($settings)
+    {
+        return is_array($settings) && isset($settings['enabled']) && '1' === (string) $settings['enabled'];
+    }
+
+    /**
+     * Whether this page shows notifications: when they are on, or to an admin previewing them.
+     */
+    private function shows_here($settings)
+    {
+        return $this->is_live($settings) || StorefrontPreview::is('notification');
+    }
+
     public function frontend_enqueue()
     {
         $settings = get_option($this->option_name, []);
-        $enabled = isset($settings['enabled']) ? $settings['enabled'] : '1';
-        if ('1' !== (string)$enabled) {
+        if (!$this->shows_here($settings)) {
             return;
         }
+        $preview = StorefrontPreview::is('notification');
 
         $visibility = $settings['visibility'] ?? 'all_pages';
-        if ($visibility === 'specific_pages') {
+        if (!$preview && $visibility === 'specific_pages') {
             $specific_pages = $settings['specific_pages'] ?? [];
             if (empty($specific_pages) || !is_page($specific_pages)) {
                 return;
@@ -431,6 +448,9 @@ class SalesNotification
         }
 
         $notifications = $this->get_notification_data();
+        if (empty($notifications) && $preview) {
+            $notifications = $this->get_preview_sample();
+        }
         if (empty($notifications)) {
             return;
         }
@@ -460,11 +480,38 @@ class SalesNotification
     public function render_frontend_container()
     {
         $settings = get_option($this->option_name, []);
-        $enabled = isset($settings['enabled']) ? $settings['enabled'] : '1';
-        if ('1' !== (string)$enabled) {
+        if (!$this->shows_here($settings)) {
             return;
         }
         echo '<div id="wisecampaign-notification-container"></div>';
+    }
+
+    /**
+     * One example notification for an admin's preview when the store has nothing to show yet
+     * (no completed orders). Visitors never see it.
+     */
+    private function get_preview_sample()
+    {
+        $name = __('Your product', 'wisecampaign');
+        $url = home_url('/');
+        $image = WISECAMPAIGN_DIR_URL . 'images/fe/wc_logo.png';
+        if (function_exists('wc_get_products')) {
+            $ids = wc_get_products(['status' => 'publish', 'limit' => 1, 'return' => 'ids']);
+            $product = $ids ? wc_get_product($ids[0]) : null;
+            if ($product) {
+                $name = $product->get_name();
+                $url = get_permalink($product->get_id());
+                $image = wp_get_attachment_url($product->get_image_id()) ?: wc_placeholder_img_src();
+            }
+        }
+        return [[
+            'product_name'  => $name,
+            'product_image' => $image,
+            'product_url'   => $url,
+            'buyer'         => __('A customer', 'wisecampaign'),
+            'time'          => __('just now', 'wisecampaign'),
+            'location'      => __('Example', 'wisecampaign'),
+        ]];
     }
 
     private function get_notification_data()
@@ -667,7 +714,8 @@ class SalesNotification
     private function get_default_settings()
     {
         return [
-            'enabled' => '1',
+            // Off until the store owner designs it and switches it on
+            'enabled' => '0',
             'template' => 'template_1',
             'position' => 'bottom-left',
             'background_color' => '#FFFFFF',

@@ -81,6 +81,8 @@ export default function App() {
     const isPro = !!data?.isPro;
     const hasWc = !!data?.hasWc;
     const isEnabled = settings?.enabled === '1';
+    // Opens the storefront with the saved design, visible to this admin only
+    const storefrontPreviewUrl = window.wiseModuleData?.previewUrls?.notification || '';
     const isDirty = status === 'ready' && snapshot(settings) !== saved;
 
     const applyPayload = (payload) => {
@@ -373,7 +375,7 @@ export default function App() {
                                 <div>
                                     <div className="text-sm font-black text-slate-700 uppercase tracking-tight">Sales Notification</div>
                                     <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mt-0.5">
-                                        {isEnabled ? <span className="text-emerald-500">Currently Active</span> : 'Feature Disabled'}
+                                        {isEnabled ? <span className="text-emerald-500">Currently Active</span> : 'Not live yet'}
                                     </div>
                                 </div>
                             </div>
@@ -381,10 +383,22 @@ export default function App() {
                                 <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${isEnabled ? 'right-1' : 'left-1'}`} />
                             </div>
                         </button>
+                        {storefrontPreviewUrl && (
+                            <a
+                                href={storefrontPreviewUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-3 flex items-center justify-center gap-1.5 w-full py-2 rounded-lg border border-solid border-slate-200 bg-white text-[11px] font-bold text-slate-600 no-underline hover:border-blue-200 hover:text-blue-600 transition-colors"
+                                title="Shows your last saved design. Only you can see it."
+                            >
+                                <ExternalLink size={13} /> Preview on your store
+                            </a>
+                        )}
                         <PerformanceCard module="socialproof" />
                     </div>
 
-                    <div className={`flex flex-col flex-1 transition-all duration-300 ${!isEnabled ? 'opacity-40 grayscale pointer-events-none select-none blur-[1px]' : ''}`}>
+                    {/* Editable while off: design first, then go live */}
+                    <div className="flex flex-col flex-1">
                         {/* Navigation Tabs */}
                         <div className="px-4 pt-4 pb-2">
                             <div className="flex bg-slate-100 p-1 rounded-md">
@@ -723,6 +737,24 @@ export default function App() {
 
                 {/* Main Preview Area */}
                 <main className="flex-1 overflow-y-auto bg-slate-50 flex flex-col relative">
+                    {status === 'ready' && !isEnabled && (
+                        <div className="mx-8 mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-solid border-amber-200 bg-amber-50 px-4 py-3">
+                            <AlertCircle size={18} className="text-amber-500 shrink-0" />
+                            <p className="m-0 flex-1 min-w-[220px] text-xs font-medium leading-relaxed text-amber-900">
+                                <b>Not live yet.</b> Visitors won't see sales notifications until you turn them on. Save your design, preview it on your store, then go live.
+                            </p>
+                            {storefrontPreviewUrl && (
+                                <a href={storefrontPreviewUrl} target="_blank" rel="noopener noreferrer"
+                                    className="shrink-0 px-3 py-2 rounded-lg border border-solid border-amber-300 bg-white text-xs font-bold text-amber-900 no-underline hover:bg-amber-100 transition-colors">
+                                    Preview on your store
+                                </a>
+                            )}
+                            <button type="button" onClick={toggleEnabled}
+                                className="shrink-0 px-3 py-2 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white cursor-pointer transition-colors">
+                                Go live
+                            </button>
+                        </div>
+                    )}
                     <div className="flex items-center justify-between px-8 pt-6 pb-2">
                         <div className="flex items-center gap-2">
                             <div className="flex items-center bg-white p-1 rounded-md border border-solid border-slate-200 shadow-sm">
@@ -771,8 +803,6 @@ export default function App() {
                         device={device}
                         position={settings.position}
                         emptyReason={preview.reason}
-                        enabled={isEnabled}
-                        onEnable={toggleEnabled}
                     />
 
                     <div className="flex items-center justify-center gap-3 pb-6 text-slate-400 font-bold uppercase tracking-[0.2em] text-[10px] opacity-60 select-none">

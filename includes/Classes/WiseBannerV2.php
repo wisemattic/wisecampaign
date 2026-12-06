@@ -21,6 +21,8 @@ class WiseBannerV2
     // What the current page shows, decided on `wp`.
     private $show_bar = false;
     private $show_popup = false;
+    // 'banner' or 'popup' when an admin previews that design, else ''.
+    private $preview = '';
 
     public function __construct()
     {
@@ -83,6 +85,17 @@ class WiseBannerV2
             && $this->is_popup_live()
             && $this->matches_display_settings(get_option(self::POPUP_SETTINGS_OPTION, []));
 
+        // An admin's preview link shows that design on any page, on or off; the other design stays hidden
+        $this->preview = StorefrontPreview::current();
+        if ($this->preview === 'banner') {
+            $this->show_bar = !empty($config);
+            $this->show_popup = false;
+        } elseif ($this->preview === 'popup') {
+            $popup = get_option(self::POPUP_OPTION, []);
+            $this->show_popup = !empty($popup['id']);
+            $this->show_bar = false;
+        }
+
         if ($this->show_bar) {
             $is_pro_active = self::is_pro_active();
 
@@ -117,6 +130,13 @@ class WiseBannerV2
         $popup_config = null;
         if ($this->show_popup) {
             $popup_config = array_merge($this->get_default_popup_config(), get_option(self::POPUP_OPTION, []));
+        }
+
+        // A preview shows the design as if it were on (for this page view only, nothing is saved)
+        if ($this->preview === 'banner' && $bar_config) {
+            $bar_config['isActive'] = true;
+        } elseif ($this->preview === 'popup' && $popup_config) {
+            $popup_config['isActive'] = true;
         }
 
         if (!$bar_config && !$popup_config) {
@@ -187,7 +207,8 @@ class WiseBannerV2
             'position' => 'top',
             'isSticky' => false,
             'hideBranding' => false,
-            'isActive' => true
+            // Off until the store owner designs it and switches it on
+            'isActive' => false
         ];
     }
 
@@ -473,12 +494,18 @@ class WiseBannerV2
             }, 10, 3);
 
             // `config` is the bar and `popup` the exit-intent popup; either is null when it isn't on this page.
+            $tracking = BannerAnalytics::getInstance()->get_storefront_config();
+            if ($this->preview !== '') {
+                $tracking['enabled'] = false; // previews are not visits
+            }
             wp_localize_script('wise-banner-v2-frontend', 'wiseBannerData', [
                 'isStorefront' => true,
                 'config' => $config,
                 'popup' => $popup_config,
                 'isPro' => self::is_pro_active(),
-                'tracking' => BannerAnalytics::getInstance()->get_storefront_config()
+                'tracking' => $tracking,
+                // A preview shows the design at once and ignores "closed" and "how often" memory
+                'preview' => $this->preview,
             ]);
         }
     }

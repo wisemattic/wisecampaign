@@ -143,3 +143,44 @@
 .wct-slide-up {
     animation: wctSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Small looping demos on the Button Animation cards (the storefront ones are in includes/css/wisecart.css) */
+@keyframes wctDemoPop {
+    0%, 55%, 100% { scale: 1; }
+    65% { scale: 1.22; }
+    75% { scale: 0.92; }
+    85% { scale: 1.06; }
+}
+
+@keyframes wctDemoWiggle {
+    0%, 70%, 100% { rotate: 0deg; }
+    75% { rotate: -12deg; }
+    80% { rotate: 10deg; }
+    85% { rotate: -7deg; }
+    90% { rotate: 4deg; }
+}
+
+@keyframes wctDemoFloat {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -4px; }
+}
+
+@keyframes wctDemoPulse {
+    0% { outline: 0 solid color-mix(in srgb, var(--wct-accent) 50%, transparent); outline-offset: 0; }
+    70%, 100% { outline: 7px solid transparent; outline-offset: 2px; }
+}
+
+@keyframes wctDemoGlow {
+    0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+    50% { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--wct-accent) 70%, transparent)); }
+}
+
+.wct-demo-pop { animation: wctDemoPop 2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.wct-demo-wiggle { animation: wctDemoWiggle 2.4s ease-in-out infinite; }
+.wct-demo-float { animation: wctDemoFloat 2.4s ease-in-out infinite; }
+.wct-demo-pulse { animation: wctDemoPulse 2s cubic-bezier(0.2, 0.6, 0.35, 1) infinite; }
+.wct-demo-glow { animation: wctDemoGlow 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    [class*='wct-demo-'] { animation: none !important; }
+}

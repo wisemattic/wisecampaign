@@ -1,7 +1,7 @@
 import React from 'react';
 import { Cake, CalendarClock, Crown, Gift, Hourglass, Megaphone, Plus, ShoppingBag, Star, Store, Trash2, UserPlus, Wallet } from 'lucide-react';
 import { Card, Field, Hint, NumberInput, Notice, TextInput, Toggle, ToggleRow } from './ui.jsx';
-import { UPGRADE_URL, backPercent, label } from '../points.jsx';
+import { UPGRADE_URL, backPercent, exactPoints, label, money, pointsFor } from '../points.jsx';
 
 export const TABS = [
     { id: 'earn', label: 'Earn' },
@@ -11,6 +11,45 @@ export const TABS = [
 ];
 
 const Sentence = ({ children }) => <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">{children}</div>;
+
+const ROUNDING = [
+    { id: 'down', label: 'Round down', hint: 'Drop the part of a point' },
+    { id: 'nearest', label: 'Round to nearest', hint: 'Half a point or more counts' },
+    { id: 'up', label: 'Round up', hint: 'Any part of a point counts' },
+    { id: 'full', label: 'Full amounts only', hint: 'Only each full {amount} spent counts' },
+];
+
+// The rate rarely gives whole points: shows what each rounding gives on an example price
+const RoundingChoice = ({ s, update, currency }) => {
+    const example = Math.round(Number(s.earnAmount || 1) * 4.99 * 100) / 100;
+    const exact = Math.round(exactPoints(s, example) * 100) / 100;
+    const pts = (n) => label(s, n);
+    return (
+        <Field label="When points aren't a whole number">
+            <div className="grid grid-cols-2 gap-1.5">
+                {ROUNDING.map((o) => {
+                    const on = (s.earnRounding || 'down') === o.id;
+                    return (
+                        <button
+                            key={o.id}
+                            type="button"
+                            onClick={() => update('earnRounding', o.id)}
+                            className={`p-2.5 rounded-lg border border-solid text-left transition-all ${on ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}`}
+                        >
+                            <div className={`text-xs font-black ${on ? 'text-blue-600' : 'text-slate-700'}`}>{o.label}</div>
+                            <div className="text-[10px] font-medium text-slate-400">{o.hint.replace('{amount}', money(Number(s.earnAmount || 1), currency))}</div>
+                            <div className={`mt-1 text-[10px] font-bold ${on ? 'text-blue-600' : 'text-slate-500'}`}>
+                                {money(example, currency)} → {pts(pointsFor({ ...s, earnPurchase: true, earnRounding: o.id }, example))}
+                            </div>
+                        </button>
+                    );
+                })}
+            </div>
+            <Hint>{`At your rate, ${money(example, currency)} makes ${exact.toLocaleString()} ${s.pointsLabel}. Orders and the product page count the same way.`}</Hint>
+        </Field>
+    );
+};
+
 
 export default function SettingsPanel({ tab, settings, update, isPro, currency, couponsEnabled, accountUrl, onPreview }) {
     const s = settings;
@@ -35,6 +74,7 @@ export default function SettingsPanel({ tab, settings, update, isPro, currency, 
                             <NumberInput value={s.earnAmount} min={0.01} step={0.01} onChange={(v) => update('earnAmount', v)} prefix={symbol} width="w-20" label="Amount spent" />
                             spent
                         </Sentence>
+                        <RoundingChoice s={s} update={update} currency={currency} />
                         <Field label="Give the points when the order is">
                             <div className="grid grid-cols-2 gap-1.5">
                                 {[

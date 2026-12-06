@@ -17,67 +17,162 @@ const formatMoney = (amount, c) => {
     }
 };
 
-const GOAL_ICONS = { truck: '🚚', gift: '🎁', tag: '🏷️' };
+const ucfirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+// Same Lucide icons as WiseCart::goal_icon()
+const GOAL_PATHS = {
+    truck: (
+        <>
+            <path d="M10 17h4V5H2v12h3" />
+            <path d="M14 8h4l4 4v5h-2" />
+            <circle cx="7.5" cy="17.5" r="2.5" />
+            <circle cx="17.5" cy="17.5" r="2.5" />
+        </>
+    ),
+    tag: (
+        <>
+            <path d="M19 5 5 19" />
+            <circle cx="6.5" cy="6.5" r="2.5" />
+            <circle cx="17.5" cy="17.5" r="2.5" />
+        </>
+    ),
+    gift: (
+        <>
+            <rect x="3" y="8" width="18" height="4" rx="1" />
+            <path d="M12 8v13" />
+            <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+            <path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+        </>
+    ),
+    check: <path d="M20 6 9 17l-5-5" />,
+};
+
+const GoalIcon = ({ name }) => (
+    <svg className="wisecart-goal-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {GOAL_PATHS[name] || GOAL_PATHS.gift}
+    </svg>
+);
 
 /**
- * Same markup as WiseCart::render_progress_bar(). Without real goals it shows an example one.
+ * The goals with what each still needs, like WiseCart::get_goal_state(). Without real goals it uses
+ * an example free delivery goal a little above the sample cart.
  */
-function ProgressBar({ goals, subtotal, currency }) {
-    const list = (goals.length ? goals : [{ id: 'example', label: 'Free shipping (example)', threshold: Math.ceil((subtotal * 1.6 || 100) / 10) * 10, icon: 'truck' }])
-        .map((g) => ({ ...g, reached: (g.current ?? subtotal) >= g.threshold }))
+const goalState = (goals, subtotal, s) => {
+    const list = (goals.length ? goals : [{ id: 'example', label: 'free delivery (example)', threshold: Math.ceil((subtotal * 1.6 || 100) / 10) * 10, icon: 'truck' }])
+        .map((g) => {
+            const current = g.current ?? subtotal;
+            // The free delivery line follows the setting as it is typed
+            const note = g.id === 'free_shipping' || g.id === 'example' ? s.wc_free_shipping_note : g.note || '';
+            return { ...g, note, current, reached: current >= g.threshold };
+        })
         .sort((a, b) => a.threshold - b.threshold);
-    const max = list[list.length - 1].threshold;
-    const next = list.find((g) => !g.reached);
+    const nextGoal = list.find((g) => !g.reached);
+    return { list, max: list[list.length - 1].threshold, next: nextGoal ? { ...nextGoal, remaining: nextGoal.threshold - nextGoal.current } : null };
+};
+
+/**
+ * Same markup as WiseCart::render_progress_bar().
+ */
+function ProgressBar({ state, subtotal, currency, s }) {
+    const { list, max, next } = state;
+    const money = (amount) => formatMoney(amount, currency);
+
+    const steps = [];
+    if (list.length > 1) {
+        let then = true;
+        list.forEach((g) => {
+            if (g.reached) {
+                steps.push(<span key={g.id} className="is-reached">✓ {ucfirst(g.label)}</span>);
+            } else if (next && g.id !== next.id) {
+                steps.push(<span key={g.id}>{then ? `Then ${g.label} at ${money(g.threshold)}` : `${ucfirst(g.label)} at ${money(g.threshold)}`}</span>);
+                then = false;
+            }
+        });
+    }
+    const note = next
+        ? next.note.replaceAll('{threshold}', money(next.threshold)).replaceAll('{amount}', money(next.remaining))
+        : s.wc_goals_done_note;
 
     return (
-        <div className={`wisecart-progress${next ? '' : ' is-complete'}`}>
-            <p className="wisecart-progress-message">
-                {next ? (
-                    <>
-                        {GOAL_ICONS[next.icon]} Add <span className="wisecart-progress-amount">{formatMoney(next.threshold - (next.current ?? subtotal), currency)}</span> more to get <strong>{next.label}</strong>
-                    </>
-                ) : (
-                    <>🎉 You unlocked <strong>{list.map((g) => g.label).join(', ')}</strong>!</>
-                )}
-            </p>
-            <div className="wisecart-progress-track">
-                <span className="wisecart-progress-fill" style={{ width: `${Math.min(100, (subtotal / max) * 100)}%` }} />
+        <div className={`wisecart-goal${next ? '' : ' is-complete'}`}>
+            <div className="wisecart-goal-head">
+                <GoalIcon name={next ? next.icon : 'check'} />
+                <span className="wisecart-goal-text">
+                    {next ? `Add ${money(next.remaining)} for ${next.label}` : list.length > 1 ? 'All rewards unlocked' : `${ucfirst(list[0].label)} unlocked`}
+                </span>
+                {next && <span className="wisecart-goal-amount">{money(next.current)} / {money(next.threshold)}</span>}
+            </div>
+            {note && <p className="wisecart-goal-note">{note}</p>}
+            <div className="wisecart-goal-track">
+                <span className="wisecart-goal-fill" style={{ width: `${Math.min(100, (subtotal / max) * 100)}%` }} />
                 {list.map((g) => (
-                    <span key={g.id} className={`wisecart-progress-marker${g.reached ? ' is-reached' : ''}`} style={{ left: `${(g.threshold / max) * 100}%` }} title={g.label}>
-                        {GOAL_ICONS[g.icon]}
-                    </span>
+                    <span key={g.id} className={`wisecart-goal-dot${g.reached ? ' is-reached' : ''}`} style={{ left: `${(g.threshold / max) * 100}%` }} title={ucfirst(g.label)} />
                 ))}
             </div>
-            {list.length > 1 && (
-                <div className="wisecart-progress-goals">
-                    {list.map((g) => (
-                        <span key={g.id} className={`wisecart-progress-goal${g.reached ? ' is-reached' : ''}`}>
-                            {g.reached ? '✓' : GOAL_ICONS[g.icon]} {g.label}
-                        </span>
-                    ))}
-                </div>
-            )}
+            {steps.length > 0 && <div className="wisecart-goal-steps">{steps}</div>}
         </div>
     );
 }
 
 /**
- * Same markup as WiseCart::render_totals_adjustments(), with an example discount line.
+ * Same markup as WiseCart::render_suggestions(), with the store's next products.
  */
-function Adjustments({ subtotal, currency }) {
-    const discount = Number((subtotal * 0.1).toFixed(currency.decimals));
+function Suggestions({ items, label }) {
+    const prevent = (e) => e.preventDefault();
     return (
-        <div className="wisecart-adjustments">
-            <div className="wisecart-adjustment is-saving">
-                <span>Discount (example)</span>
-                <span>{formatMoney(-discount, currency)}</span>
+        <div className="wisecart-suggestions">
+            <p className="wisecart-suggestions-title">Add one for {label}</p>
+            <div className="wisecart-suggestions-row">
+                {items.map((item) => (
+                    <div className="wisecart-suggestion" key={item.name}>
+                        <a className="wisecart-suggestion-image" href="#" onClick={prevent}><img src={item.image} alt="" /></a>
+                        <div className="wisecart-suggestion-info">
+                            <a className="wisecart-suggestion-name" href="#" onClick={prevent}>{item.name}</a>
+                            <span className="wisecart-suggestion-price" dangerouslySetInnerHTML={{ __html: item.priceHtml }} />
+                        </div>
+                        <button type="button" className="wisecart-suggestion-add" aria-label={`Add ${item.name} to your cart`}>+</button>
+                    </div>
+                ))}
             </div>
-            <div className="wisecart-grand-total">
-                <strong>Total</strong>
-                <strong>{formatMoney(subtotal - discount, currency)}</strong>
-            </div>
-            <div className="wisecart-savings">🎉 You save {formatMoney(discount, currency)} on this order</div>
-            <p className="wisecart-shipping-note">Shipping is calculated at checkout.</p>
+        </div>
+    );
+}
+
+/**
+ * Same markup as WiseCart::render_totals(), with an example discount line.
+ */
+function Totals({ s, sample, currency, freeDelivery }) {
+    const discounts = s.wc_show_discounts === 'yes';
+    const discount = Number((sample.subtotal * 0.1).toFixed(currency.decimals));
+    if (s.wc_show_order_subtotal !== 'yes' && !discounts && !freeDelivery) {
+        return null;
+    }
+    return (
+        <div className="wisecart-totals-list">
+            {s.wc_show_order_subtotal === 'yes' && (
+                <div className={`wisecart-line${discounts ? '' : ' is-total'}`}>
+                    <span>Subtotal</span>
+                    <span dangerouslySetInnerHTML={{ __html: sample.subtotalHtml }} />
+                </div>
+            )}
+            {discounts && (
+                <div className="wisecart-line is-saving">
+                    <span>Discount (example)</span>
+                    <span>{formatMoney(-discount, currency)}</span>
+                </div>
+            )}
+            {freeDelivery && (
+                <div className="wisecart-line is-saving">
+                    <span>Delivery</span>
+                    <span>Free</span>
+                </div>
+            )}
+            {discounts && (
+                <div className="wisecart-line is-total">
+                    <span>Total</span>
+                    <span>{formatMoney(sample.subtotal - discount, currency)}</span>
+                </div>
+            )}
         </div>
     );
 }
@@ -191,11 +286,14 @@ const EmptyIcon = () => (
     </svg>
 );
 
-const Header = ({ onClose }) => (
+const Header = ({ onClose, count = 0 }) => (
     <div className="wisecart-header">
-        <h3 className="wisecart-title">Your Cart</h3>
+        <h3 className="wisecart-title">
+            Your cart
+            {count > 0 && <span className="wisecart-title-count">{count} {count === 1 ? 'item' : 'items'}</span>}
+        </h3>
         <button type="button" className="wisecart-close-btn" aria-label="Close cart" onClick={onClose}>
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
@@ -209,6 +307,17 @@ const Header = ({ onClose }) => (
  */
 function CartMarkup({ s, sample, goals, currency, couponsEnabled, view, onOpen, onClose }) {
     const on = (key) => s[key] === 'yes';
+    // Picking a design or an animation pops the button once, like adding a product does
+    const [popping, setPopping] = useState(false);
+    useEffect(() => {
+        setPopping(false);
+        const start = setTimeout(() => setPopping(true), 30);
+        const stop = setTimeout(() => setPopping(false), 750);
+        return () => {
+            clearTimeout(start);
+            clearTimeout(stop);
+        };
+    }, [s.wc_button_design, s.wc_button_animation]);
     const prevent = (e) => e.preventDefault();
     const count = view === 'empty' ? 0 : sample.count;
     const style = s.wc_button_style;
@@ -237,10 +346,14 @@ function CartMarkup({ s, sample, goals, currency, couponsEnabled, view, onOpen, 
             </div>
         );
     } else {
+        const state = goalState(goals, sample.subtotal, s);
+        const freeDelivery = on('wc_show_progress_bar') && state.list.some((g) => (g.id === 'free_shipping' || g.id === 'example') && g.reached);
+        const discounts = on('wc_show_discounts');
+        const saved = Number((sample.subtotal * 0.1).toFixed(currency.decimals));
         content = (
             <div className="wisecart-inner">
-                <Header onClose={onClose} />
-                {on('wc_show_progress_bar') && <ProgressBar goals={goals} subtotal={sample.subtotal} currency={currency} />}
+                <Header onClose={onClose} count={count} />
+                {on('wc_show_progress_bar') && <ProgressBar state={state} subtotal={sample.subtotal} currency={currency} s={s} />}
                 <form className="wisecart-form" onSubmit={prevent}>
                     <div className="wisecart-body">
                         {sample.items.map((item) => (
@@ -252,46 +365,57 @@ function CartMarkup({ s, sample, goals, currency, couponsEnabled, view, onOpen, 
                                 )}
                                 <div className="wisecart-item-details">
                                     <a href="#" onClick={prevent} className="wisecart-item-name">{item.name}</a>
-                                    <div className="wisecart-item-quantity-wrapper">
-                                        {on('wc_show_quantity_pickers') && (
-                                            <div className="quantity">
-                                                <input type="number" className="input-text qty text" value={item.qty} readOnly aria-label="Quantity" />
+                                    <div className="wisecart-item-meta">
+                                        {on('wc_show_quantity_pickers') ? (
+                                            <div className="wisecart-qty">
+                                                <button type="button" className="wisecart-qty-btn" aria-label="One less">&minus;</button>
+                                                <input type="number" className="qty wisecart-qty-input" value={item.qty} readOnly aria-label="Quantity" />
+                                                <button type="button" className="wisecart-qty-btn" aria-label="One more">+</button>
                                             </div>
+                                        ) : (
+                                            item.qty > 1 && <span className="wisecart-item-qty">&times;{item.qty}</span>
                                         )}
-                                        {on('wc_show_product_prices') && (
-                                            <span className="wisecart-item-price" dangerouslySetInnerHTML={{ __html: item.priceHtml }} />
+                                        {on('wc_show_product_prices') && item.qty > 1 && (
+                                            <span className="wisecart-item-each">
+                                                <span dangerouslySetInnerHTML={{ __html: item.priceHtml }} /> each
+                                            </span>
                                         )}
                                     </div>
                                 </div>
-                                {on('wc_show_delete_buttons') && (
-                                    <div className="wisecart-item-remove">
-                                        <a href="#" onClick={prevent} className="remove" aria-label="Remove this item">&times;</a>
-                                    </div>
-                                )}
+                                <div className="wisecart-item-side">
+                                    {on('wc_show_product_prices') && (
+                                        <span className="wisecart-item-price" dangerouslySetInnerHTML={{ __html: item.lineHtml || item.priceHtml }} />
+                                    )}
+                                    {on('wc_show_delete_buttons') && (
+                                        <a href="#" onClick={prevent} className="remove wisecart-item-remove" aria-label={`Remove ${item.name} from your cart`}>Remove</a>
+                                    )}
+                                </div>
                             </div>
                         ))}
+                        {on('wc_show_progress_bar') && on('wc_show_suggestions') && state.next && sample.suggestions?.length > 0 && (
+                            <Suggestions items={sample.suggestions} label={state.next.label} />
+                        )}
                     </div>
                     <div className="wisecart-footer">
                         {couponsEnabled && on('wc_show_coupons') && (
-                            <div className="wisecart-coupon-container">
-                                <div className="wisecart-coupon-notices" style={{ marginBottom: '1rem' }} />
+                            <details className="wisecart-coupon-container">
+                                <summary>Have a coupon?</summary>
                                 <div className="wisecart-coupon-form">
                                     <input type="text" name="coupon_code" className="input-text" placeholder="Coupon code" />
                                     <button type="button" className="button wisecart-apply-coupon-btn">Apply</button>
                                 </div>
-                            </div>
+                            </details>
                         )}
-                        {on('wc_show_order_subtotal') && (
-                            <div className="wisecart-totals">
-                                <strong>Subtotal:</strong>
-                                <span dangerouslySetInnerHTML={{ __html: sample.subtotalHtml }} />
-                            </div>
-                        )}
-                        {on('wc_show_discounts') && <Adjustments subtotal={sample.subtotal} currency={currency} />}
+                        <Totals s={s} sample={sample} currency={currency} freeDelivery={freeDelivery} />
                         <div className="wisecart-actions">
                             <a href="#" onClick={prevent} className="button wisecart-checkout-button">Checkout</a>
+                            {discounts ? (
+                                <p className="wisecart-savings">You save {formatMoney(saved, currency)} on this order</p>
+                            ) : (
+                                !freeDelivery && <p className="wisecart-shipping-note">Shipping is calculated at checkout.</p>
+                            )}
                             {on('wc_show_keep_shopping') && (
-                                <button type="button" className="wisecart-continue-button" onClick={onClose}>Continue Shopping</button>
+                                <button type="button" className="wisecart-continue-button" onClick={onClose}>Continue shopping</button>
                             )}
                         </div>
                     </div>
@@ -315,7 +439,7 @@ function CartMarkup({ s, sample, goals, currency, couponsEnabled, view, onOpen, 
             }`}</style>
             <button
                 type="button"
-                className={`wisecart-trigger wisecart-trigger--${s.wc_icon_position.replaceAll('_', '-')} wisecart-trigger--${style}`}
+                className={`wisecart-trigger wisecart-trigger--${s.wc_icon_position.replaceAll('_', '-')} wisecart-trigger--${style} wisecart-trigger--design-${s.wc_button_design || 'classic'} wisecart-trigger--anim-${s.wc_button_animation || 'none'}${count > 0 ? ' has-items' : ''}${popping ? ' is-popping' : ''}`}
                 aria-label="Open Cart"
                 onClick={onOpen}
             >
