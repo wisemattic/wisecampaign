@@ -334,6 +334,7 @@ Module data stays in your own WordPress database and is never sent to third-part
 - Fixed: The wiseCart Remove and coupon Apply buttons did not work.
 - Fixed: "Pay for order" links from WooCommerce emails were sent to wiseCart instead of the payment page.
 - Fixed: The default wiseCart order success message no longer says the payment was received, which was wrong for cash on delivery.
+- Fixed: After a store had a refund, the Sales Notification settings page could fail to load with a fatal error, and the storefront could hit the same error.
 
 = v2.2.0 =
 - Added: wiseRewards, a points and rewards loyalty program for WooCommerce. Customers earn points for purchases (e.g. 1 point per $1), signing up and reviewing products, and pay with them in the cart and at checkout (e.g. 100 points = $1 off). It stays off until you turn it on in WiseCampaign → wiseRewards.
