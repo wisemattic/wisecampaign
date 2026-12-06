@@ -39,9 +39,8 @@ class StockBar
             return;
         }
 
-        $defaultStatus = ['stockBarEnabled' => true]; // Default to true if not set for testing
-        $status = get_option('wc-stockbar-status', $defaultStatus);
-        if (isset($status['stockBarEnabled']) && $status['stockBarEnabled'] == false) {
+        // Off until switched on; an admin's preview link shows it anyway (to them only)
+        if (!self::is_live() && !StorefrontPreview::is('stockbar')) {
             return;
         }
 
@@ -89,6 +88,12 @@ class StockBar
     public function maybe_hide_default_stock($html, $product)
     {
         if (!$product || !$product->managing_stock() || (int) $product->get_stock_quantity() <= 0) {
+            return $html;
+        }
+
+        // Only where the stock bar shows: a variation's text goes when its product page has the bar
+        $shown = $product->is_type('variation') ? wc_get_product($product->get_parent_id()) : $product;
+        if (!$this->get_bar_data($shown)) {
             return $html;
         }
 
@@ -155,16 +160,116 @@ class StockBar
             update_option('activeWiseStockbarId', 'wc-stockbar-1');
         }
 
-        $default_setting = [
-            'displayOnShopPage' => false,
-            'displayOnProductPage' => true,
-            'productPosition' => 'before_form',
-            'hideDefaultStock' => true
-        ];
+        $default_setting = $this->get_setting_defaults();
         // Only set default if the option doesn't exist yet
         if (get_option('wc-stockbar-setting') === false) {
             update_option('wc-stockbar-setting', $default_setting);
         }
+
+        // Off until the store owner switches it on
+        if (get_option('wc-stockbar-status') === false) {
+            update_option('wc-stockbar-status', ['stockBarEnabled' => false]);
+        }
+    }
+
+    /**
+     * Display settings with their defaults. showWhen: always, low (WooCommerce's low stock threshold)
+     * or custom (showBelow). stockNumbers: woocommerce (its "Stock display format"), always or never.
+     */
+    private function get_setting_defaults()
+    {
+        return [
+            'displayOnShopPage'    => false,
+            'displayOnProductPage' => true,
+            'productPosition'      => 'before_form',
+            'hideDefaultStock'     => true,
+            'showWhen'             => 'always',
+            'showBelow'            => 10,
+            'stockNumbers'         => 'woocommerce',
+        ];
+    }
+
+    private function get_settings()
+    {
+        $settings = get_option('wc-stockbar-setting', []);
+        return array_merge($this->get_setting_defaults(), is_array($settings) ? $settings : []);
+    }
+
+    /**
+     * WooCommerce > Settings > Products > Inventory, as the stock bar uses it.
+     */
+    private function get_woo_inventory()
+    {
+        global $wpdb;
+        $format = get_option('woocommerce_stock_format', '');
+        return [
+            'manageStock'    => get_option('woocommerce_manage_stock', 'yes') === 'yes',
+            'lowStock'       => absint(get_option('woocommerce_notify_low_stock_amount', 2)),
+            'noStock'        => (int) get_option('woocommerce_notify_no_stock_amount', 0),
+            'hideOutOfStock' => get_option('woocommerce_hide_out_of_stock_items', 'no') === 'yes',
+            'stockFormat'    => in_array($format, ['low_amount', 'no_amount'], true) ? $format : 'always',
+            // Products and variations that track their stock: the only ones that can show the bar
+            'tracked'        => (int) $wpdb->get_var(
+                "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_manage_stock' AND m.meta_value = 'yes'
+                 WHERE p.post_type IN ('product', 'product_variation') AND p.post_status = 'publish'"
+            ),
+            'settingsUrl'    => admin_url('admin.php?page=wc-settings&tab=products&section=inventory'),
+        ];
+    }
+
+    /**
+     * What the stock bar shows for a product, or null where it doesn't show, in step with WooCommerce's
+     * inventory settings:
+     * - only on products that track stock and are in stock: at or below the "Out of stock threshold"
+     *   WooCommerce counts a product as out of stock, so the bar goes too (also while on backorder);
+     * - "Show the bar" can limit it to low stock, by WooCommerce's "Low stock threshold" (a product's
+     *   own threshold first) or a number of its own;
+     * - the numbers follow WooCommerce's "Stock display format" unless set otherwise: "only when low"
+     *   shows them at or below the low stock threshold, "never" shows the bar without them.
+     *
+     * @return array|null ['stock' => int, 'sold' => int, 'numbers' => bool]
+     */
+    private function get_bar_data($product)
+    {
+        if (!$product || !is_a($product, 'WC_Product') || !$product->managing_stock() || $product->get_stock_quantity() === null) {
+            return null;
+        }
+        $stock = (int) $product->get_stock_quantity();
+        if ($stock <= max(0, (int) get_option('woocommerce_notify_no_stock_amount', 0)) || !$product->is_in_stock()) {
+            return null;
+        }
+
+        $settings = $this->get_settings();
+        $low = (int) wc_get_low_stock_amount($product);
+        if ($settings['showWhen'] === 'low' && $stock > $low) {
+            return null;
+        }
+        if ($settings['showWhen'] === 'custom' && $stock > max(1, (int) $settings['showBelow'])) {
+            return null;
+        }
+
+        switch ($settings['stockNumbers']) {
+            case 'always':
+                $numbers = true;
+                break;
+            case 'never':
+                $numbers = false;
+                break;
+            default:
+                $format = get_option('woocommerce_stock_format', '');
+                $numbers = $format === 'no_amount' ? false : ($format === 'low_amount' ? $stock <= $low : true);
+        }
+
+        $data = ['stock' => $stock, 'sold' => (int) $product->get_total_sales(), 'numbers' => $numbers];
+
+        /**
+         * Filters what the stock bar shows for a product; return null to hide it.
+         *
+         * @param array|null  $data    ['stock' => int, 'sold' => int, 'numbers' => bool]
+         * @param \WC_Product $product
+         */
+        return apply_filters('wisecampaign_stockbar_data', $data, $product);
     }
 
     /**
@@ -237,11 +342,19 @@ class StockBar
         ];
     }
 
+    /**
+     * Whether the stock bar is switched on. New installs start off; stores that had it on
+     * before 2.2.1 got "on" saved for them (LiveDefaults).
+     */
+    public static function is_live()
+    {
+        $status = get_option('wc-stockbar-status', []);
+        return is_array($status) && !empty($status['stockBarEnabled']);
+    }
+
     function get_status()
     {
-        $defaultStatus = ['stockBarEnabled' => true];
-        $status = get_option('wc-stockbar-status', $defaultStatus);
-        return rest_ensure_response($status);
+        return rest_ensure_response(['stockBarEnabled' => self::is_live()]);
     }
 
     function update_status(WP_REST_Request $request)
@@ -250,9 +363,7 @@ class StockBar
             update_option('wc-stockbar-status', ['stockBarEnabled' => rest_sanitize_boolean($request['stockBarEnabled'])]);
         }
 
-        $defaultStatus = ['stockBarEnabled' => true];
-        $status = get_option('wc-stockbar-status', $defaultStatus);
-        return rest_ensure_response($status);
+        return rest_ensure_response(['stockBarEnabled' => self::is_live()]);
     }
 
 
@@ -466,6 +577,18 @@ class StockBar
                 $settings['hideDefaultStock'] = wp_validate_boolean($params['hideDefaultStock']);
             }
 
+            if (isset($params['showWhen']) && in_array($params['showWhen'], ['always', 'low', 'custom'], true)) {
+                $settings['showWhen'] = $params['showWhen'];
+            }
+
+            if (isset($params['showBelow']) && is_numeric($params['showBelow'])) {
+                $settings['showBelow'] = max(1, min(100000, (int) $params['showBelow']));
+            }
+
+            if (isset($params['stockNumbers']) && in_array($params['stockNumbers'], ['woocommerce', 'always', 'never'], true)) {
+                $settings['stockNumbers'] = $params['stockNumbers'];
+            }
+
             update_option('wc-stockbar-setting', $settings);
 
             return rest_ensure_response(['success' => true, 'message' => 'Stock bar display settings updated successfully', 'settings' => $settings]);
@@ -489,14 +612,8 @@ class StockBar
      */
     public function get_stockbar_setting(WP_REST_Request $request)
     {
-        $settings = get_option('wc-stockbar-setting', []);
-        $settings = array_merge([
-            'displayOnShopPage' => false,
-            'displayOnProductPage' => true,
-            'productPosition' => 'before_form',
-            'hideDefaultStock' => true
-        ], is_array($settings) ? $settings : []);
-        return rest_ensure_response($settings);
+        // "woo" is read only: WooCommerce's inventory settings, for the editor to show and follow
+        return rest_ensure_response(array_merge($this->get_settings(), ['woo' => $this->get_woo_inventory()]));
     }
 
     /**
@@ -506,16 +623,12 @@ class StockBar
     {
         global $product;
 
-        if (!$product || !$product->managing_stock() || $product->get_stock_quantity() === null) {
+        $data = $this->get_bar_data($product);
+        if (!$data) {
             return;
         }
 
-        $stock = (int) $product->get_stock_quantity();
-        if ($stock <= 0) {
-            return;
-        }
-
-        echo $this->render_stock_bar($stock, (int) $product->get_total_sales(), $context === 'loop' ? 'loop' : 'single');
+        echo $this->render_stock_bar($data['stock'], $data['sold'], $context === 'loop' ? 'loop' : 'single', $data['numbers']);
     }
 
     /**
@@ -537,13 +650,17 @@ class StockBar
     /**
      * Fills {stock}, {sold} and {total} (numbers wrapped in <strong> when $strong). Texts saved before the
      * tokens existed get the stock count in front, which is how those templates showed it before.
+     * Without $numbers, a text that would show the stock ({stock}, {total} or the count in front) is left out.
      */
-    private function fill_text($text, $stock, $sold, $prefix_count, $strong = true)
+    private function fill_text($text, $stock, $sold, $prefix_count, $strong = true, $numbers = true)
     {
         $text = (string) $text;
         // The old Urgent Alert default had a fixed number in it
         if ($text === 'Only 12 items remaining') {
             $text = 'Only {stock} left in stock';
+        }
+        if (!$numbers && (strpos($text, '{stock}') !== false || strpos($text, '{total}') !== false || ($prefix_count && strpos($text, '{') === false))) {
+            return '';
         }
 
         $wrap = function ($number) use ($strong) {
@@ -574,7 +691,7 @@ class StockBar
      * Stock bar markup. modules/wise-stock-bar/src/StockBarMarkup.jsx draws the same markup for the
      * admin preview, so keep the two in sync.
      */
-    private function render_stock_bar($stock, $sold, $context)
+    private function render_stock_bar($stock, $sold, $context, $numbers = true)
     {
         $design = $this->get_active_design();
         $id = $design['id'];
@@ -600,7 +717,12 @@ class StockBar
         );
 
         $icon = '<span class="wise-sb__icon">' . $this->get_icon_svg($c['icon'] ?? 'Flame') . '</span>';
-        $title = '<span class="wise-sb__title">' . $this->fill_text($c['mainText'] ?? '', $stock, $sold, false) . '</span>';
+        $title = '<span class="wise-sb__title">' . $this->fill_text($c['mainText'] ?? '', $stock, $sold, false, true, $numbers) . '</span>';
+        // A text in a span, left out when it is empty (a number it would show is hidden)
+        $part = function ($class, $text, $prefix_count, $strong = true) use ($stock, $sold, $numbers) {
+            $html = $this->fill_text($text, $stock, $sold, $prefix_count, $strong, $numbers);
+            return $html === '' ? '' : '<span class="' . $class . '">' . $html . '</span>';
+        };
         $track = function ($thin = false) {
             return '<div class="wise-sb__track' . ($thin ? ' wise-sb__track--thin' : '') . '"><span class="wise-sb__fill"></span></div>';
         };
@@ -608,12 +730,12 @@ class StockBar
         switch ($id) {
             case 'pulse':
                 $body = '<div class="wise-sb__row">' . $icon . '<div class="wise-sb__text">' . $title
-                    . '<span class="wise-sb__sub">' . $this->fill_text($c['subText'] ?? '', $stock, $sold, false) . '</span></div></div>';
+                    . $part('wise-sb__sub', $c['subText'] ?? '', false) . '</div></div>';
                 break;
 
             case 'minimal':
                 $body = '<div class="wise-sb__row">' . $icon . $title
-                    . '<span class="wise-sb__sub">' . $this->fill_text($c['subText'] ?? '', $stock, $sold, true) . '</span></div>' . $track(true);
+                    . $part('wise-sb__sub', $c['subText'] ?? '', true) . '</div>' . $track(true);
                 break;
 
             case 'countdown':
@@ -636,22 +758,23 @@ class StockBar
                 $position = in_array($c['labelPosition'] ?? 'top', ['left', 'top', 'right', 'below'], true) ? $c['labelPosition'] : 'top';
                 $body = '<div class="wise-sb__row">' . $icon
                     . '<div class="wise-sb__text wise-sb__text--' . $position . '">' . $title . $timer . '</div>'
-                    . '<div class="wise-sb__stock"><b>' . esc_html($stock) . '</b><span>' . $this->fill_text($c['subText'] ?? '', $stock, $sold, false, false) . '</span></div>'
+                    . ($numbers ? '<div class="wise-sb__stock"><b>' . esc_html($stock) . '</b><span>' . $this->fill_text($c['subText'] ?? '', $stock, $sold, false, false) . '</span></div>' : '')
                     . '</div>' . $track(true);
                 break;
 
             case 'badge':
                 $body = '<span class="wise-sb__dot"></span>' . $title
-                    . '<span class="wise-sb__pill">' . $this->fill_text($c['subText'] ?? '', $stock, $sold, true, false) . '</span>';
+                    . $part('wise-sb__pill', $c['subText'] ?? '', true, false);
                 break;
 
             default: // linear
+                // Without numbers only the share sold shows: "sold" next to it would give the stock away
                 $meta = $sold > 0
                     /* translators: 1: number of items sold, 2: percent of the stock already sold */
-                    ? '<div class="wise-sb__meta"><span>' . esc_html(sprintf(__('%s sold', 'wisecampaign'), number_format_i18n($sold))) . '</span><span>' . esc_html(sprintf(__('%d%% claimed', 'wisecampaign'), round($sold / $total * 100))) . '</span></div>'
+                    ? '<div class="wise-sb__meta"><span>' . ($numbers ? esc_html(sprintf(__('%s sold', 'wisecampaign'), number_format_i18n($sold))) : '') . '</span><span>' . esc_html(sprintf(__('%d%% claimed', 'wisecampaign'), round($sold / $total * 100))) . '</span></div>'
                     : '';
                 $body = '<div class="wise-sb__head">' . $icon . $title
-                    . '<span class="wise-sb__count">' . $this->fill_text($c['subText'] ?? '', $stock, $sold, true) . '</span></div>'
+                    . $part('wise-sb__count', $c['subText'] ?? '', true) . '</div>'
                     . $track() . $meta;
         }
 

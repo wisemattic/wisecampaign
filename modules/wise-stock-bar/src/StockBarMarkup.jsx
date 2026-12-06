@@ -10,19 +10,23 @@ const isColor = (value) => /^#[0-9a-f]{3,8}$/i.test(String(value));
 const pad = (n) => String(n).padStart(2, '0');
 
 // Fills {stock}, {sold} and {total}; texts without tokens get the stock count in front when prefixCount.
-function fillText(text, stock, sold, prefixCount, strong = true) {
+// Without numbers, a text that would show the stock gives null and is left out.
+function fillText(text, stock, sold, prefixCount, strong = true, numbers = true) {
     let value = String(text ?? '');
     // The old Urgent Alert default had a fixed number in it
     if (value === 'Only 12 items remaining') {
         value = 'Only {stock} left in stock';
+    }
+    if (!numbers && (value.includes('{stock}') || value.includes('{total}') || (prefixCount && !value.includes('{')))) {
+        return null;
     }
     const wrap = (n, key) => (strong ? <strong key={key}>{n}</strong> : <React.Fragment key={key}>{n}</React.Fragment>);
 
     if (!value.includes('{')) {
         return prefixCount ? <>{wrap(stock, 'n')} {value}</> : value;
     }
-    const numbers = { '{stock}': stock, '{sold}': sold, '{total}': stock + sold };
-    return value.split(/(\{stock\}|\{sold\}|\{total\})/).map((part, i) => (part in numbers ? wrap(numbers[part], i) : part));
+    const values = { '{stock}': stock, '{sold}': sold, '{total}': stock + sold };
+    return value.split(/(\{stock\}|\{sold\}|\{total\})/).map((part, i) => (part in values ? wrap(values[part], i) : part));
 }
 
 // Seconds left until the end date, ticking every second. null without an end date.
@@ -45,7 +49,7 @@ const Icon = ({ name }) => (
     <span className="wise-sb__icon" dangerouslySetInnerHTML={{ __html: ICONS[name] || ICONS.Flame }} />
 );
 
-export default function StockBarMarkup({ templateId, config: c, defaults, stock = 12, sold = 21, context = 'single' }) {
+export default function StockBarMarkup({ templateId, config: c, defaults, stock = 12, sold = 21, context = 'single', numbers = true }) {
     const secondsLeft = useSecondsLeft(templateId === 'countdown' ? c.timerExpiry : '');
     const color = (key) => (isColor(c[key]) ? c[key] : defaults[key]);
     const total = stock + sold;
@@ -61,7 +65,12 @@ export default function StockBarMarkup({ templateId, config: c, defaults, stock 
         '--wsb-fill': `${fill}%`,
     };
 
-    const title = <span className="wise-sb__title">{fillText(c.mainText, stock, sold, false)}</span>;
+    const title = <span className="wise-sb__title">{fillText(c.mainText, stock, sold, false, true, numbers)}</span>;
+    // A text in a span, left out when a hidden number empties it
+    const part = (className, text, prefixCount, strong = true) => {
+        const content = fillText(text, stock, sold, prefixCount, strong, numbers);
+        return content === null || content === '' ? null : <span className={className}>{content}</span>;
+    };
     const track = (thin = false) => (
         <div className={`wise-sb__track${thin ? ' wise-sb__track--thin' : ''}`}>
             <span className="wise-sb__fill" />
@@ -76,7 +85,7 @@ export default function StockBarMarkup({ templateId, config: c, defaults, stock 
                     <Icon name={c.icon} />
                     <div className="wise-sb__text">
                         {title}
-                        <span className="wise-sb__sub">{fillText(c.subText, stock, sold, false)}</span>
+                        {part('wise-sb__sub', c.subText, false)}
                     </div>
                 </div>
             );
@@ -88,7 +97,7 @@ export default function StockBarMarkup({ templateId, config: c, defaults, stock 
                     <div className="wise-sb__row">
                         <Icon name={c.icon} />
                         {title}
-                        <span className="wise-sb__sub">{fillText(c.subText, stock, sold, true)}</span>
+                        {part('wise-sb__sub', c.subText, true)}
                     </div>
                     {track(true)}
                 </>
@@ -111,10 +120,12 @@ export default function StockBarMarkup({ templateId, config: c, defaults, stock 
                                 <b>{pad(left % 60)}</b><i>{c.secondsLabel || 's'}</i>
                             </span>
                         </div>
-                        <div className="wise-sb__stock">
-                            <b>{stock}</b>
-                            <span>{fillText(c.subText, stock, sold, false, false)}</span>
-                        </div>
+                        {numbers && (
+                            <div className="wise-sb__stock">
+                                <b>{stock}</b>
+                                <span>{fillText(c.subText, stock, sold, false, false)}</span>
+                            </div>
+                        )}
                     </div>
                     {track(true)}
                 </>
@@ -127,7 +138,7 @@ export default function StockBarMarkup({ templateId, config: c, defaults, stock 
                 <>
                     <span className="wise-sb__dot" />
                     {title}
-                    <span className="wise-sb__pill">{fillText(c.subText, stock, sold, true, false)}</span>
+                    {part('wise-sb__pill', c.subText, true, false)}
                 </>
             );
             break;
@@ -138,12 +149,12 @@ export default function StockBarMarkup({ templateId, config: c, defaults, stock 
                     <div className="wise-sb__head">
                         <Icon name={c.icon} />
                         {title}
-                        <span className="wise-sb__count">{fillText(c.subText, stock, sold, true)}</span>
+                        {part('wise-sb__count', c.subText, true)}
                     </div>
                     {track()}
                     {sold > 0 && (
                         <div className="wise-sb__meta">
-                            <span>{sold} sold</span>
+                            <span>{numbers ? `${sold} sold` : ''}</span>
                             <span>{Math.round((sold / total) * 100)}% claimed</span>
                         </div>
                     )}

@@ -4,7 +4,7 @@ Tags: side cart, loyalty program, bogo, countdown timer, exit intent popup
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 WC requires at least: 4.0
 WC tested up to: 11.2
 License: GPLv2 or later
@@ -97,9 +97,10 @@ Show shoppers how many items are left and how many have sold, right on your prod
 * **Live numbers per product:** write your own message with `{stock}`, `{sold}` and `{total}`.
 * **Your brand:** colors, font size and weight, and 13 icons, with a live preview while you edit.
 * **Placement:** shop pages and product pages, after the price or above or below the Add to Cart button.
-* Hides WooCommerce's "In stock" text where the bar already shows the count.
+* **Stock rules:** show the bar always, only when stock is low, or below a number you choose, with or without stock numbers. It follows your WooCommerce inventory settings and stays off for products that are out of stock or on backorder.
+* Hides WooCommerce's "In stock" text on products that show the bar.
 
-👉 [StockBar guide](https://wisemattic.com/docs/wisecampaign/stockbar/how-to-add-stockbar-on-woocoomerce-products/) | [StockBar features](https://wisemattic.com/wisecampaign/features/stockbar/)
+👉 [StockBar guide](https://wisemattic.com/docs/wisecampaign/stockbar/how-to-add-stockbar-on-woocommerce-products/) | [StockBar features](https://wisemattic.com/wisecampaign/features/stockbar/)
 
 ### 4. Direct Checkout – One-Click Buy Now
 Add a **Buy Now** button that puts the product in the cart and takes the shopper straight to checkout. Fewer steps, fewer abandoned carts.
@@ -125,11 +126,12 @@ Replace the cart page with a side cart that slides out on any page. Shoppers see
 
 ![wiseCart: slide-out cart with a reward progress bar and savings](https://wisemattic.com/wp-content/uploads/2026/10/wisecampaign-readme-wisecart-slide-out-cart.png)
 
-* **Reward progress bar:** "Add $1.00 more to get 10% off", toward free shipping or a Discount Manager spend reward.
-* Discount lines and a "You save" total on every order.
+* **Reward progress bar:** "Add $12.00 for free delivery", with every reward on one bar: free shipping and Discount Manager spend rewards (Pro).
+* **Product suggestions:** products that unlock the next reward in one add, right in the cart.
+* Discount lines, crossed-out sale prices and a "You save" total on every order.
 * Change quantities, remove items and apply coupons without a page reload.
-* Checkout inside the cart, so Buy Now and checkout links open right there.
-* 6 button positions, 3 button styles, your colors, and an order success message.
+* Checkout inside the cart with cash on delivery, bank transfer or check. With card or wallet payments, shoppers check out on your checkout page.
+* 6 button positions, 3 button styles, 6 button designs, 5 animations, your colors, and an order success message.
 
 👉 [wiseCart guide](https://wisemattic.com/docs/wisecampaign/wisecart/) | [Side cart features](https://wisemattic.com/wisecampaign/features/wisecart/)
 
@@ -203,11 +205,11 @@ wiseCampaign integrates seamlessly with standard WooCommerce hooks, popular Word
 = How to Use =
 
 1. Go to **WiseCampaign → Getting Started**. Every module is on by default. Turn off the ones you don't need, and they are not loaded at all.
-2. **Countdown banner:** Go to **WiseCampaign → wiseBanner** and click **Choose a Template**. Edit the text, coupon and countdown on the **Design**, **Content** and **Settings** tabs, then click **Save Changes**.
+2. **Countdown banner:** Go to **WiseCampaign → wiseBanner** and click **Choose a Template**. Edit the text, coupon and countdown on the **Design**, **Content** and **Settings** tabs, then click **Save Changes**. Click **Preview on your store** to see it on your site (only you can), then **Go live**.
 3. **Exit-intent popup:** On the same screen, switch from **Banner** to **Exit Popup** and set it up the same way.
 4. **Side cart:** Go to **WiseCampaign → wiseCart** and turn it on. The free shipping bar uses the minimum order amount of your WooCommerce Free shipping method.
 5. **Points & rewards:** Go to **WiseCampaign → wiseRewards**, set how customers earn and use points, click **Save Changes** and turn it on. It stays off until you do.
-6. **StockBar, Direct Checkout and Sales Notification** each have their own page under **WiseCampaign**, with a live preview.
+6. **StockBar, Direct Checkout and Sales Notification** each have their own page under **WiseCampaign**, with a live preview. On a new install, the banner, exit popup, StockBar and Sales Notification start as **Not live yet**: nothing shows to visitors until you click **Go live**.
 7. **Analytics:** Go to **WiseCampaign → Analytics** to see views and clicks for each module (last 7 days in the free version). Pro adds orders, revenue and longer date ranges.
 8. **Pro:** Install wiseCampaign Pro and enter your key under **WiseCampaign → License**. Then set up BOGO, bulk and spend-based discounts under **WiseCampaign → Discount Manager**.
 
@@ -316,6 +318,23 @@ Module data stays in your own WordPress database and is never sent to third-part
 * Fonts bundled with the seasonal banner templates: Luckiest Guy (Apache License 2.0), Anton and Playfair Display (SIL Open Font License 1.1).
 
 == Changelog ==
+= v2.2.1 =
+- Added: wiseCart button designs (Classic, Soft, Gradient, Glass, Outline, Ring) and animations (Pop, Pulse, Wiggle, Float, Glow). Animations only move while the cart has items, and stay still for shoppers who turn off motion on their device.
+- Added: The wiseCart progress bar shows every reward at once: free delivery and, with Pro, each Discount Manager spend reward is a step on the same bar. Write your own free delivery line and the line shown when every reward is unlocked.
+- Added: wiseCart product suggestions: products that unlock the next reward in one add, added without leaving the cart.
+- Added: wiseCart shows the regular price crossed out for items on sale, counts that saving in the "You save" line, and shows the item count in the header.
+- Added: StockBar Stock Rules: see your WooCommerce inventory settings in the editor, show the bar always, only when stock is low or below a number you choose, and choose whether it shows stock numbers (follow WooCommerce, always or never).
+- Added: "Preview on your store" for wiseBanner, the exit-intent popup, StockBar and Sales Notification: see your saved design on your store before it goes live. Only logged-in admins see the preview, and it is not counted in analytics. Sales Notification shows a sample when there are no orders yet.
+- Added: wiseRewards option for points that aren't a whole number: round down (default), round to nearest, round up, or count only full amounts.
+- Changed: On new installs, the banner, exit-intent popup, StockBar and Sales Notification start switched off ("Not live yet") until you click Go live. Sites that already use them keep them on.
+- Changed: StockBar follows WooCommerce's "Stock display format". If yours is "Never show quantity remaining in stock", the bar now shows without numbers. To show them, choose "Always show" under StockBar → Settings → Stock numbers.
+- Changed: StockBar stays off for products at or below the WooCommerce out of stock threshold and for products on backorder. "Hide WooCommerce stock text" now only applies to products that show the bar.
+- Changed: The checkout inside wiseCart now runs WooCommerce's own checkout, so shipping, totals, coupons and field errors work as on the checkout page. It is used when your payment methods are cash on delivery, bank transfer or check. With card or wallet methods (Stripe, PayPal and others), the Checkout button opens your checkout page, and wiseCart still replaces the cart page.
+- Fixed: In the wiseCart checkout, choosing another shipping method did not update the total, so an order could be charged a different amount than the cart showed.
+- Fixed: The wiseCart Remove and coupon Apply buttons did not work.
+- Fixed: "Pay for order" links from WooCommerce emails were sent to wiseCart instead of the payment page.
+- Fixed: The default wiseCart order success message no longer says the payment was received, which was wrong for cash on delivery.
+
 = v2.2.0 =
 - Added: wiseRewards, a points and rewards loyalty program for WooCommerce. Customers earn points for purchases (e.g. 1 point per $1), signing up and reviewing products, and pay with them in the cart and at checkout (e.g. 100 points = $1 off). It stays off until you turn it on in WiseCampaign → wiseRewards.
 - Added: "Earn X points" on product pages, following the chosen variation; a points box with what the order earns and the points to use, in the classic and block cart and checkout; a line in the wiseCart drawer; and a Reward Points page in My Account with the balance, ways to earn and history.
@@ -504,6 +523,9 @@ Module data stays in your own WordPress database and is never sent to third-part
 - Initial release
 
 == Upgrade Notice ==
+
+= 2.2.1 =
+New wiseCart design with product suggestions, StockBar stock rules, and a store preview for every design. Fixes wiseCart checkout totals when the shipping method changes. If your WooCommerce stock display format is "Never show quantity", StockBar now shows without numbers.
 
 = 2.2.0 =
 New: wiseRewards points and rewards program (off until you turn it on in WiseCampaign → wiseRewards). Update wiseCampaign Pro to 2.2.0 for referrals, birthdays, tiers, campaigns and points analytics.

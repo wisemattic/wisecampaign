@@ -31,6 +31,7 @@ function wise_campaign_plugin_uninstall() {
 
     // Module on/off switches
     delete_option( 'wisecampaign_modules' );
+    delete_option( 'wisecampaign_live_defaults' );
 }
 
 // Execute the uninstall logic

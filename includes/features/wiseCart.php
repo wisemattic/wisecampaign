@@ -15,6 +15,8 @@ class WiseCart
     private $settings_group = 'wisecart_settings_group';
     private $options_key = 'wisecart_options';
     private $options = [];
+    private $goal_state = null; // see get_goal_state()
+    private $drawer_checkout = null; // see is_drawer_checkout()
 
     public function __construct()
     {
@@ -69,6 +71,55 @@ class WiseCart
     }
 
     /**
+     * Payment methods that work in the drawer's checkout: they need no script of their own. Card and
+     * wallet gateways (Stripe, PayPal, bKash...) load their scripts on the checkout page only.
+     */
+    private function get_drawer_checkout_gateways()
+    {
+        return (array) apply_filters('wisecart_drawer_checkout_gateways', ['cod', 'bacs', 'cheque']);
+    }
+
+    /**
+     * Whether the checkout opens in the drawer: "Checkout page" is on and the store takes only payment
+     * methods that work there. Otherwise shoppers check out on the checkout page as usual.
+     */
+    public function is_drawer_checkout()
+    {
+        if ($this->drawer_checkout !== null) {
+            return $this->drawer_checkout;
+        }
+        $this->drawer_checkout = false;
+        if ($this->get_option('wc_replace_checkout_page') !== 'yes' || !function_exists('WC') || !WC()->payment_gateways()) {
+            return false;
+        }
+        $allowed = $this->get_drawer_checkout_gateways();
+        foreach (array_keys(WC()->payment_gateways()->get_available_payment_gateways()) as $id) {
+            if (!in_array($id, $allowed, true)) {
+                return false;
+            }
+        }
+        return $this->drawer_checkout = true;
+    }
+
+    /**
+     * Titles of the enabled payment methods that keep the checkout on its own page (for the admin app).
+     */
+    private function get_checkout_page_gateways()
+    {
+        if (!function_exists('WC') || !WC()->payment_gateways()) {
+            return [];
+        }
+        $allowed = $this->get_drawer_checkout_gateways();
+        $titles = [];
+        foreach (WC()->payment_gateways()->payment_gateways() as $id => $gateway) {
+            if ($gateway->enabled === 'yes' && !in_array($id, $allowed, true)) {
+                $titles[] = wp_strip_all_tags($gateway->get_method_title() ?: $gateway->get_title());
+            }
+        }
+        return $titles;
+    }
+
+    /**
      * Default value of every wiseCart setting. Toggles are stored as "yes" / "no".
      */
     private function get_defaults()
@@ -85,9 +136,15 @@ class WiseCart
             'wc_show_order_subtotal'     => 'yes',
             'wc_show_keep_shopping'      => 'yes',
             'wc_show_progress_bar'       => 'yes',
+            'wc_show_suggestions'        => 'yes',
             'wc_show_discounts'          => 'yes',
+            // Second line under the progress message; {threshold} and {amount} become prices. Empty hides it.
+            'wc_free_shipping_note'      => 'Free delivery on every order over {threshold}',
+            'wc_goals_done_note'         => 'Enjoy your savings on this order',
             'wc_icon_position'           => 'bottom_right',
             'wc_button_style'            => 'icon_only',
+            'wc_button_design'           => 'classic',
+            'wc_button_animation'        => 'none',
             'wc_button_text'             => 'Cart',
             'wc_replace_cart_page'       => 'yes',
             'wc_replace_checkout_page'   => 'yes',
@@ -102,7 +159,7 @@ class WiseCart
             'wc_continue_btn_text_color' => '#343a40',
             'wc_success_message_enable'  => 'yes',
             'wc_success_message_title'   => 'Order Placed Successfully!',
-            'wc_success_message_text'    => 'Thank you for your order! We\'ve received your payment and will process your order shortly.',
+            'wc_success_message_text'    => 'Thank you for your order! We have received it and will process it shortly.',
             'wc_success_redirect_delay'  => '10',
         ];
     }
@@ -159,6 +216,8 @@ class WiseCart
                 'thousandSep' => wc_get_price_thousand_separator(),
             ],
             'couponsEnabled' => function_exists('wc_coupons_enabled') && wc_coupons_enabled(),
+            // With any of these on, shoppers check out on the checkout page (see is_drawer_checkout())
+            'checkoutPageGateways' => $this->get_checkout_page_gateways(),
             // The preview loads the storefront stylesheet, so it always matches the live cart.
             'cssUrl'         => WISECAMPAIGN_DIR_URL . 'includes/css/wisecart.css?ver=' . (file_exists($css_path) ? filemtime($css_path) : '1'),
         ]);
@@ -233,6 +292,8 @@ class WiseCart
         return array_merge($settings, [
             'wc_icon_position'           => $enum('wc_icon_position', ['bottom_right', 'bottom_left', 'middle_right', 'middle_left', 'top_right', 'top_left', 'hidden']),
             'wc_button_style'            => $enum('wc_button_style', ['icon_only', 'text_only', 'icon_and_text']),
+            'wc_button_design'           => $enum('wc_button_design', ['classic', 'soft', 'gradient', 'glass', 'outline', 'ring']),
+            'wc_button_animation'        => $enum('wc_button_animation', ['none', 'pop', 'pulse', 'wiggle', 'float', 'glow']),
             'wc_button_text'             => $text('wc_button_text'),
             'wc_button_background'       => $color('wc_button_background'),
             'wc_icon_color'              => $color('wc_icon_color'),
@@ -243,6 +304,8 @@ class WiseCart
             'wc_checkout_text_color'     => $color('wc_checkout_text_color'),
             'wc_continue_btn_background' => $color('wc_continue_btn_background'),
             'wc_continue_btn_text_color' => $color('wc_continue_btn_text_color'),
+            'wc_free_shipping_note'      => sanitize_text_field($str('wc_free_shipping_note')),
+            'wc_goals_done_note'         => sanitize_text_field($str('wc_goals_done_note')),
             'wc_success_message_title'   => $text('wc_success_message_title'),
             'wc_success_message_text'    => sanitize_textarea_field($str('wc_success_message_text')),
             'wc_success_redirect_delay'  => $int('wc_success_redirect_delay', 1, 120),
@@ -257,20 +320,31 @@ class WiseCart
         $placeholder = function_exists('wc_placeholder_img_src') ? wc_placeholder_img_src('thumbnail') : '';
         $quantities = [1, 2, 1];
         $lines = [];
+        $suggestions = [];
 
-        foreach (wc_get_products(['limit' => 3, 'status' => 'publish', 'orderby' => 'date', 'order' => 'DESC']) as $index => $product) {
-            $lines[] = [
+        // The newest three products fill the cart; the next three are the suggestions under it
+        foreach (wc_get_products(['limit' => 6, 'status' => 'publish', 'orderby' => 'date', 'order' => 'DESC']) as $index => $product) {
+            $row = [
                 'name'  => $product->get_name(),
                 'image' => wp_get_attachment_image_url($product->get_image_id(), 'thumbnail') ?: $placeholder,
                 'price' => (float) $product->get_price(),
-                'qty'   => $quantities[$index],
             ];
+            if ($index < 3) {
+                $lines[] = $row + ['qty' => $quantities[$index]];
+            } else {
+                $suggestions[] = ['name' => $row['name'], 'image' => $row['image'], 'priceHtml' => wc_price($row['price'])];
+            }
         }
 
         // Demo lines until the store has products
         if (empty($lines)) {
             foreach ([['Wireless Headphones', 79], ['Leather Wallet', 25], ['Water Bottle', 15]] as $index => $demo) {
                 $lines[] = ['name' => $demo[0], 'image' => $placeholder, 'price' => (float) $demo[1], 'qty' => $quantities[$index]];
+            }
+        }
+        if (empty($suggestions)) {
+            foreach ([['Travel Mug', 22], ['Phone Stand', 18], ['Canvas Tote', 30]] as $demo) {
+                $suggestions[] = ['name' => $demo[0], 'image' => $placeholder, 'priceHtml' => wc_price($demo[1])];
             }
         }
 
@@ -280,12 +354,14 @@ class WiseCart
             $subtotal += $line['price'] * $line['qty'];
             $count += $line['qty'];
             $line['priceHtml'] = wc_price($line['price']);
+            $line['lineHtml'] = wc_price($line['price'] * $line['qty']);
             unset($line['price']);
         }
         unset($line);
 
         return [
             'items'        => $lines,
+            'suggestions'  => $suggestions,
             'subtotal'     => $subtotal,
             'subtotalHtml' => wc_price($subtotal),
             'count'        => $count,
@@ -340,9 +416,10 @@ class WiseCart
 
         $goal = [
             'id'        => 'free_shipping',
-            'label'     => __('Free shipping', 'wisecampaign'),
+            'label'     => __('free delivery', 'wisecampaign'),
             'threshold' => (float) $method->min_amount,
             'icon'      => 'truck',
+            'note'      => (string) $this->get_option('wc_free_shipping_note'),
         ];
         // Same amount WooCommerce compares with the minimum: subtotal, after coupons unless the method ignores them.
         if ($cart) {
@@ -360,8 +437,10 @@ class WiseCart
     }
 
     /**
-     * All progress bar goals, cheapest first. Each goal: id, label, threshold, icon (truck|gift|tag) and
-     * optionally current, the cart amount that goal is measured against.
+     * All progress bar goals, cheapest first. Each goal: id, label (lowercase, it is read inside a
+     * sentence: "Add $20 for free delivery"), threshold, icon (truck|gift|tag) and optionally
+     * current, the cart amount that goal is measured against, and note, a second line that may use
+     * {threshold} and {amount}.
      */
     private function get_progress_goals($cart)
     {
@@ -376,6 +455,7 @@ class WiseCart
                 'threshold' => (float) $goal['threshold'],
                 'icon'      => in_array($goal['icon'] ?? '', ['truck', 'gift', 'tag'], true) ? $goal['icon'] : 'gift',
                 'current'   => isset($goal['current']) ? (float) $goal['current'] : null,
+                'note'      => isset($goal['note']) ? sanitize_text_field((string) $goal['note']) : '',
             ];
         }
         $goals = array_values($goals);
@@ -385,56 +465,324 @@ class WiseCart
         return $goals;
     }
 
+    /**
+     * The goals of this cart with what each still needs, worked out once per drawer render:
+     * the progress bar, the suggestions and the delivery line all read it.
+     *
+     * @return array{goals: array, next: ?array, subtotal: float, max: float}
+     */
+    private function get_goal_state($cart)
+    {
+        if ($this->goal_state !== null) {
+            return $this->goal_state;
+        }
+
+        $goals = $this->get_progress_goals($cart);
+        $subtotal = (float) $cart->get_displayed_subtotal();
+        $next = null;
+        foreach ($goals as $i => $goal) {
+            $current = $goal['current'] ?? $subtotal;
+            $goals[$i]['current'] = $current;
+            $goals[$i]['reached'] = $current >= $goal['threshold'];
+            if (!$goals[$i]['reached'] && !$next) {
+                $next = $goals[$i] + ['remaining' => $goal['threshold'] - $current];
+            }
+        }
+
+        return $this->goal_state = [
+            'goals'    => $goals,
+            'next'     => $next,
+            'subtotal' => $subtotal,
+            'max'      => $goals ? end($goals)['threshold'] : 0,
+        ];
+    }
+
+    /**
+     * A price as plain text, for places that are not HTML (notes, titles, labels).
+     */
+    private static function plain_price($amount)
+    {
+        return html_entity_decode(wp_strip_all_tags(wc_price($amount)), ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * Small line icons for the progress message, from the Lucide set.
+     */
+    private static function goal_icon($name)
+    {
+        $paths = [
+            'truck' => '<path d="M10 17h4V5H2v12h3"/><path d="M14 8h4l4 4v5h-2"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+            'tag'   => '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+            'gift'  => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+            'check' => '<path d="M20 6 9 17l-5-5"/>',
+        ];
+        return '<svg class="wisecart-goal-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($paths[$name] ?? $paths['gift']) . '</svg>';
+    }
+
+    /**
+     * One line saying what the next reward needs, an optional second line, a thin bar with a dot per
+     * reward and one quiet line listing the others.
+     */
     public function render_progress_bar($cart)
     {
         if ($this->get_option('wc_show_progress_bar') !== 'yes' || !$cart) {
             return;
         }
-        $goals = $this->get_progress_goals($cart);
+        $state = $this->get_goal_state($cart);
+        $goals = $state['goals'];
         if (empty($goals)) {
             return;
         }
-
-        $icons = ['truck' => '🚚', 'gift' => '🎁', 'tag' => '🏷️'];
-        $subtotal = (float) $cart->get_displayed_subtotal();
-        $max = end($goals)['threshold'];
-        $next = null;
-        $reached = [];
-        foreach ($goals as $i => $goal) {
-            $current = $goal['current'] ?? $subtotal;
-            $goals[$i]['reached'] = $current >= $goal['threshold'];
-            if ($goals[$i]['reached']) {
-                $reached[] = $goal['label'];
-            } elseif (!$next) {
-                $next = $goal + ['remaining' => $goal['threshold'] - $current];
-            }
-        }
+        $next = $state['next'];
+        $max = $state['max'];
 
         if ($next) {
-            $message = $icons[$next['icon']] . ' ' . sprintf(
-                /* translators: 1: amount still needed, 2: reward name */
-                __('Add %1$s more to get %2$s', 'wisecampaign'),
-                '<span class="wisecart-progress-amount">' . wc_price($next['remaining']) . '</span>',
-                '<strong>' . esc_html($next['label']) . '</strong>'
-            );
+            $icon = $next['icon'];
+            /* translators: 1: amount still needed, 2: reward, for example "free delivery" */
+            $message = sprintf(esc_html__('Add %1$s for %2$s', 'wisecampaign'), wc_price($next['remaining']), esc_html($next['label']));
+            $amount = wc_price($next['current']) . ' / ' . wc_price($next['threshold']);
+            $note = strtr($next['note'], ['{threshold}' => self::plain_price($next['threshold']), '{amount}' => self::plain_price($next['remaining'])]);
         } else {
-            /* translators: %s: names of the unlocked rewards */
-            $message = '🎉 ' . sprintf(__('You unlocked %s!', 'wisecampaign'), '<strong>' . esc_html(implode(', ', $reached)) . '</strong>');
+            $icon = 'check';
+            $message = count($goals) > 1
+                ? esc_html__('All rewards unlocked', 'wisecampaign')
+                /* translators: %s: reward, for example "Free delivery" */
+                : esc_html(sprintf(__('%s unlocked', 'wisecampaign'), ucfirst($goals[0]['label'])));
+            $amount = '';
+            $note = (string) $this->get_option('wc_goals_done_note');
+        }
+
+        // The other rewards: those reached with a tick, the ones after the next with their amount
+        $steps = [];
+        if (count($goals) > 1) {
+            $then = true;
+            foreach ($goals as $goal) {
+                if ($goal['reached']) {
+                    $steps[] = '<span class="is-reached">✓ ' . esc_html(ucfirst($goal['label'])) . '</span>';
+                } elseif ($next && $goal['id'] !== $next['id']) {
+                    $text = $then
+                        /* translators: 1: reward, 2: cart amount that unlocks it */
+                        ? sprintf(__('Then %1$s at %2$s', 'wisecampaign'), $goal['label'], self::plain_price($goal['threshold']))
+                        /* translators: 1: reward, 2: cart amount that unlocks it */
+                        : sprintf(__('%1$s at %2$s', 'wisecampaign'), ucfirst($goal['label']), self::plain_price($goal['threshold']));
+                    $steps[] = '<span>' . esc_html($text) . '</span>';
+                    $then = false;
+                }
+            }
         }
         ?>
-        <div class="wisecart-progress<?php echo $next ? '' : ' is-complete'; ?>">
-            <p class="wisecart-progress-message"><?php echo wp_kses_post($message); ?></p>
-            <div class="wisecart-progress-track">
-                <span class="wisecart-progress-fill" style="width: <?php echo esc_attr(min(100, round($subtotal / $max * 100, 2))); ?>%;"></span>
+        <div class="wisecart-goal<?php echo $next ? '' : ' is-complete'; ?>">
+            <div class="wisecart-goal-head">
+                <?php echo self::goal_icon($icon); // phpcs:ignore WordPress.Security.EscapeOutput -- fixed SVG markup ?>
+                <span class="wisecart-goal-text"><?php echo wp_kses_post($message); ?></span>
+                <?php if ($amount !== '') : ?>
+                    <span class="wisecart-goal-amount"><?php echo wp_kses_post($amount); ?></span>
+                <?php endif; ?>
+            </div>
+            <?php if ($note !== '') : ?>
+                <p class="wisecart-goal-note"><?php echo esc_html($note); ?></p>
+            <?php endif; ?>
+            <div class="wisecart-goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="<?php echo esc_attr($max); ?>" aria-valuenow="<?php echo esc_attr(min($max, $state['subtotal'])); ?>">
+                <span class="wisecart-goal-fill" style="width: <?php echo esc_attr(min(100, round($state['subtotal'] / $max * 100, 2))); ?>%;"></span>
                 <?php foreach ($goals as $goal) : ?>
-                    <span class="wisecart-progress-marker<?php echo $goal['reached'] ? ' is-reached' : ''; ?>" style="left: <?php echo esc_attr(round($goal['threshold'] / $max * 100, 2)); ?>%;" title="<?php echo esc_attr($goal['label']); ?>"><?php echo $icons[$goal['icon']]; ?></span>
+                    <span class="wisecart-goal-dot<?php echo $goal['reached'] ? ' is-reached' : ''; ?>" style="left: <?php echo esc_attr(round($goal['threshold'] / $max * 100, 2)); ?>%;" title="<?php echo esc_attr(ucfirst($goal['label'])); ?>"></span>
                 <?php endforeach; ?>
             </div>
-            <?php if (count($goals) > 1) : ?>
-                <div class="wisecart-progress-goals">
-                    <?php foreach ($goals as $goal) : ?>
-                        <span class="wisecart-progress-goal<?php echo $goal['reached'] ? ' is-reached' : ''; ?>"><?php echo $goal['reached'] ? '✓' : $icons[$goal['icon']]; ?> <?php echo esc_html($goal['label']); ?></span>
-                    <?php endforeach; ?>
+            <?php if ($steps) : ?>
+                <div class="wisecart-goal-steps"><?php echo implode('', $steps); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above ?></div>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Products that unlock the next reward in one add: the cheapest in-stock simple products that
+     * cost at least what is still missing, and are not in the cart yet.
+     *
+     * @return \WC_Product[]
+     */
+    private function get_suggestions($cart, $min_price, $limit = 6)
+    {
+        global $wpdb;
+
+        $in_cart = [];
+        foreach ($cart->get_cart() as $item) {
+            $in_cart[(int) $item['product_id']] = true;
+        }
+
+        // The lookup table holds prices as entered; displayed prices may add tax, so the exact check runs below
+        $ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT l.product_id FROM {$wpdb->wc_product_meta_lookup} l
+             INNER JOIN {$wpdb->posts} p ON p.ID = l.product_id
+             WHERE p.post_type = 'product' AND p.post_status = 'publish' AND l.stock_status = 'instock' AND l.max_price >= %f
+             ORDER BY l.min_price ASC LIMIT 60",
+            $min_price / 1.5
+        ));
+
+        $products = [];
+        foreach ($ids as $id) {
+            if (isset($in_cart[(int) $id])) {
+                continue;
+            }
+            $product = wc_get_product($id);
+            if (!$product || !$product->is_type('simple') || !$product->is_purchasable() || !$product->is_in_stock() || !$product->is_visible()) {
+                continue;
+            }
+            if ((float) wc_get_price_to_display($product) < $min_price) {
+                continue;
+            }
+            $products[] = $product;
+            if (count($products) >= $limit) {
+                break;
+            }
+        }
+        return $products;
+    }
+
+    /**
+     * A short row of products under the items, each enough on its own to unlock the next reward.
+     */
+    public function render_suggestions($cart)
+    {
+        if ($this->get_option('wc_show_suggestions') !== 'yes' || $this->get_option('wc_show_progress_bar') !== 'yes') {
+            return;
+        }
+        $next = $this->get_goal_state($cart)['next'];
+        if (!$next) {
+            return;
+        }
+        $products = $this->get_suggestions($cart, $next['remaining']);
+        if (!$products) {
+            return;
+        }
+        ?>
+        <div class="wisecart-suggestions">
+            <p class="wisecart-suggestions-title">
+                <?php
+                /* translators: %s: reward, for example "free delivery" */
+                echo esc_html(sprintf(__('Add one for %s', 'wisecampaign'), $next['label']));
+                ?>
+            </p>
+            <div class="wisecart-suggestions-row">
+                <?php foreach ($products as $product) : ?>
+                    <div class="wisecart-suggestion">
+                        <a class="wisecart-suggestion-image" href="<?php echo esc_url($product->get_permalink()); ?>"><?php echo $product->get_image('thumbnail'); // phpcs:ignore WordPress.Security.EscapeOutput ?></a>
+                        <div class="wisecart-suggestion-info">
+                            <a class="wisecart-suggestion-name" href="<?php echo esc_url($product->get_permalink()); ?>"><?php echo esc_html($product->get_name()); ?></a>
+                            <span class="wisecart-suggestion-price"><?php echo wp_kses_post(wc_price(wc_get_price_to_display($product))); ?></span>
+                        </div>
+                        <button type="button" class="wisecart-suggestion-add" data-product_id="<?php echo esc_attr($product->get_id()); ?>" aria-label="<?php echo esc_attr(sprintf(/* translators: %s: product name */ __('Add %s to your cart', 'wisecampaign'), $product->get_name())); ?>">+</button>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php
+    }
+
+    /**
+     * True when this order already ships free: WooCommerce's free shipping minimum is reached, or
+     * another plugin (such as a wiseCampaign Pro bulk tier) gives free delivery.
+     */
+    private function has_free_delivery($cart)
+    {
+        if (!$cart->needs_shipping()) {
+            return false;
+        }
+        $free = false;
+        foreach ($this->get_goal_state($cart)['goals'] as $goal) {
+            if ($goal['id'] === 'free_shipping' && $goal['reached']) {
+                $free = true;
+            }
+        }
+        return (bool) apply_filters('wisecart_free_delivery', $free, $cart);
+    }
+
+    /**
+     * What the cart saves: lower item prices (sales and price rules), coupons and discount fees.
+     */
+    private function get_savings($cart)
+    {
+        $incl_tax = $cart->display_prices_including_tax();
+        $savings = 0;
+
+        foreach ($cart->get_cart() as $item) {
+            $product = $item['data'] ?? null;
+            if (!$product || $item['quantity'] <= 0) {
+                continue;
+            }
+            $regular = (float) $product->get_regular_price();
+            if ($regular > (float) $product->get_price()) {
+                $savings += wc_get_price_to_display($product, ['price' => $regular, 'qty' => $item['quantity']])
+                    - wc_get_price_to_display($product, ['qty' => $item['quantity']]);
+            }
+        }
+        foreach (array_keys($cart->get_coupons()) as $code) {
+            $savings += (float) $cart->get_coupon_discount_amount($code, !$incl_tax);
+        }
+        foreach ($cart->get_fees() as $fee) {
+            $amount = $incl_tax ? (float) $fee->total + (float) $fee->tax : (float) $fee->total;
+            if ($amount < 0) {
+                $savings -= $amount;
+            }
+        }
+        return max(0, $savings);
+    }
+
+    /**
+     * Subtotal, then coupon and fee lines (Discount Manager adds its discounts as negative fees),
+     * free delivery when the order has it, and the total when it differs from the subtotal.
+     */
+    public function render_totals($cart)
+    {
+        $show_subtotal = $this->get_option('wc_show_order_subtotal') === 'yes';
+        $show_discounts = $this->get_option('wc_show_discounts') === 'yes';
+        $adjusted = $show_discounts && (!empty($cart->get_coupons()) || !empty($cart->get_fees()));
+        $free_delivery = $this->has_free_delivery($cart);
+        $incl_tax = $cart->display_prices_including_tax();
+
+        if (!$show_subtotal && !$adjusted && !$free_delivery) {
+            return;
+        }
+        ?>
+        <div class="wisecart-totals-list">
+            <?php if ($show_subtotal) : ?>
+                <div class="wisecart-line<?php echo $adjusted ? '' : ' is-total'; ?>">
+                    <span><?php esc_html_e('Subtotal', 'woocommerce'); ?></span>
+                    <span><?php wc_cart_totals_subtotal_html(); ?></span>
+                </div>
+            <?php endif; ?>
+            <?php if ($adjusted) : ?>
+                <?php foreach ($cart->get_coupons() as $coupon) : ?>
+                    <div class="wisecart-line is-saving">
+                        <span><?php wc_cart_totals_coupon_label($coupon); ?></span>
+                        <span><?php wc_cart_totals_coupon_html($coupon); ?></span>
+                    </div>
+                <?php endforeach; ?>
+                <?php foreach ($cart->get_fees() as $fee) :
+                    $amount = $incl_tax ? (float) $fee->total + (float) $fee->tax : (float) $fee->total;
+                    ?>
+                    <div class="wisecart-line<?php echo $amount < 0 ? ' is-saving' : ''; ?>">
+                        <span><?php echo esc_html($fee->name); ?></span>
+                        <span><?php wc_cart_totals_fee_html($fee); ?></span>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+            <?php if ($free_delivery) : ?>
+                <div class="wisecart-line is-saving">
+                    <span><?php esc_html_e('Delivery', 'wisecampaign'); ?></span>
+                    <span><?php esc_html_e('Free', 'wisecampaign'); ?></span>
+                </div>
+            <?php endif; ?>
+            <?php if ($adjusted) :
+                // Total before shipping: items after coupons, plus fees.
+                $total = (float) $cart->get_cart_contents_total() + (float) $cart->get_fee_total();
+                if ($incl_tax) {
+                    $total += (float) $cart->get_cart_contents_tax() + (float) $cart->get_fee_tax();
+                }
+                ?>
+                <div class="wisecart-line is-total">
+                    <span><?php esc_html_e('Total', 'wisecampaign'); ?></span>
+                    <span><?php echo wp_kses_post(wc_price(max(0, $total))); ?></span>
                 </div>
             <?php endif; ?>
         </div>
@@ -442,63 +790,17 @@ class WiseCart
     }
 
     /**
-     * Coupon and fee lines (Discount Manager adds its discounts as negative fees), the savings and the total.
-     * Shows nothing when the cart has neither, because the total would equal the subtotal.
+     * One quiet line under the checkout button: what the order saves, or that shipping comes later.
      */
-    public function render_totals_adjustments()
+    public function render_savings($cart)
     {
-        $cart = WC()->cart;
-        if (!$cart || (empty($cart->get_coupons()) && empty($cart->get_fees()))) {
-            return;
+        $savings = $this->get_option('wc_show_discounts') === 'yes' ? $this->get_savings($cart) : 0;
+        if ($savings > 0) {
+            /* translators: %s: amount saved */
+            echo '<p class="wisecart-savings">' . sprintf(esc_html__('You save %s on this order', 'wisecampaign'), wp_kses_post(wc_price($savings))) . '</p>';
+        } elseif ($cart->needs_shipping() && !$this->has_free_delivery($cart)) {
+            echo '<p class="wisecart-shipping-note">' . esc_html__('Shipping is calculated at checkout.', 'wisecampaign') . '</p>';
         }
-
-        $incl_tax = $cart->display_prices_including_tax();
-        $savings = 0;
-        ?>
-        <div class="wisecart-adjustments">
-            <?php foreach ($cart->get_coupons() as $code => $coupon) :
-                $savings += (float) $cart->get_coupon_discount_amount($code, !$incl_tax);
-                ?>
-                <div class="wisecart-adjustment is-saving">
-                    <span><?php wc_cart_totals_coupon_label($coupon); ?></span>
-                    <span><?php wc_cart_totals_coupon_html($coupon); ?></span>
-                </div>
-            <?php endforeach; ?>
-            <?php foreach ($cart->get_fees() as $fee) :
-                $amount = $incl_tax ? (float) $fee->total + (float) $fee->tax : (float) $fee->total;
-                if ($amount < 0) {
-                    $savings -= $amount;
-                }
-                ?>
-                <div class="wisecart-adjustment<?php echo $amount < 0 ? ' is-saving' : ''; ?>">
-                    <span><?php echo esc_html($fee->name); ?></span>
-                    <span><?php wc_cart_totals_fee_html($fee); ?></span>
-                </div>
-            <?php endforeach; ?>
-            <?php
-            // Total before shipping: items after coupons, plus fees.
-            $total = (float) $cart->get_cart_contents_total() + (float) $cart->get_fee_total();
-            if ($incl_tax) {
-                $total += (float) $cart->get_cart_contents_tax() + (float) $cart->get_fee_tax();
-            }
-            ?>
-            <div class="wisecart-grand-total">
-                <strong><?php esc_html_e('Total', 'wisecampaign'); ?></strong>
-                <strong><?php echo wc_price(max(0, $total)); ?></strong>
-            </div>
-            <?php if ($savings > 0) : ?>
-                <div class="wisecart-savings">
-                    <?php
-                    /* translators: %s: amount saved */
-                    printf(esc_html__('🎉 You save %s on this order', 'wisecampaign'), wp_kses_post(wc_price($savings)));
-                    ?>
-                </div>
-            <?php endif; ?>
-            <?php if ($cart->needs_shipping()) : ?>
-                <p class="wisecart-shipping-note"><?php esc_html_e('Shipping is calculated at checkout.', 'wisecampaign'); ?></p>
-            <?php endif; ?>
-        </div>
-        <?php
     }
 
     public function print_dynamic_styles()
@@ -534,12 +836,17 @@ class WiseCart
             return;
         }
 
-        $version = '3.5.0';
+        $version = '3.7.0';
         wp_enqueue_style( 'wisecampaign-wisecart', WISECAMPAIGN_DIR_URL . 'includes/css/wisecart.css', [], $version );
         wp_enqueue_script( 'wisecampaign-wisecart', WISECAMPAIGN_DIR_URL . 'includes/js/wisecart.js', [ 'jquery', 'wc-cart-fragments' ], $version, true );
-        
-        if ( 'yes' === $this->get_option( 'wc_replace_checkout_page' ) ) {
+
+        // On the checkout page itself the drawer links to that page
+        $drawer_checkout = $this->is_drawer_checkout() && ! is_checkout();
+        if ( $drawer_checkout ) {
+            // WooCommerce's checkout script, its settings and the scripts it needs. The script binds to the
+            // checkout form it finds when it runs, so wisecart.js runs it once its form is in the drawer.
             wp_enqueue_script( 'wc-checkout' );
+            add_filter( 'script_loader_tag', [ $this, 'defer_checkout_script' ], 10, 2 );
         }
 
         $script_data = [
@@ -548,10 +855,13 @@ class WiseCart
             'apply_coupon_nonce' => wp_create_nonce( 'wisecart-apply-coupon' ),
             'update_cart_nonce'  => wp_create_nonce( 'wisecart-update-cart' ),
             'autoOpen'           => ( 'yes' === $this->get_option( 'wc_auto_open_cart' ) ),
-            'replaceCheckout'    => ( 'yes' === $this->get_option( 'wc_replace_checkout_page' ) ),
+            'replaceCheckout'    => $drawer_checkout,
             'loadCheckoutNonce'  => wp_create_nonce( 'wisecart-load-checkout' ),
             'successViewedNonce' => wp_create_nonce( 'wisecart-success-viewed' ),
             'checkoutUrl'        => function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : '/checkout',
+            // The checkout page without the redirect to the drawer, for when the drawer can't show the checkout
+            'checkoutPageUrl'    => add_query_arg( 'wisecart-page', '1', function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : '/checkout' ),
+            'addToCartUrl'       => class_exists( 'WC_AJAX' ) ? \WC_AJAX::get_endpoint( 'add_to_cart' ) : '',
             'successSettings'    => [
                 'enabled'       => ( 'yes' === $this->get_option( 'wc_success_message_enable' ) ),
                 'title'         => $this->get_option( 'wc_success_message_title' ),
@@ -560,6 +870,27 @@ class WiseCart
             ],
         ];
         wp_localize_script( 'wisecampaign-wisecart', 'wiseCartData', $script_data );
+    }
+
+    /**
+     * Prints WooCommerce's checkout script so it does not run on page load: its address stays in
+     * data-wisecart-src and wisecart.js loads it when the drawer shows the checkout form.
+     */
+    public function defer_checkout_script( $tag, $handle )
+    {
+        if ( 'wc-checkout' !== $handle ) {
+            return $tag;
+        }
+        return preg_replace_callback(
+            '#<script\b([^>]*\bid=["\']wc-checkout-js["\'][^>]*)>#',
+            function ( $m ) {
+                $attrs = preg_replace( '#\stype=("[^"]*"|\'[^\']*\')#', '', $m[1] );
+                $attrs = preg_replace( '#\ssrc=#', ' data-wisecart-src=', $attrs, 1 );
+                return '<script type="text/plain"' . $attrs . '>';
+            },
+            $tag,
+            1
+        );
     }
 
     public function render_cart_components()
@@ -572,7 +903,9 @@ class WiseCart
         $style = $this->get_option('wc_button_style');
         $text = esc_html($this->get_option('wc_button_text'));
         $style_class = 'wisecart-trigger--' . $style;
-        echo '<button class="wisecart-trigger ' . esc_attr($position_class) . ' ' . esc_attr($style_class) . '" aria-label="' . esc_attr__('Open Cart', 'wisecampaign') . '">';
+        // Look and motion of the button; idle animations run only while the cart has items (has-items)
+        $look_class = 'wisecart-trigger--design-' . $this->get_option('wc_button_design') . ' wisecart-trigger--anim-' . $this->get_option('wc_button_animation') . ($item_count > 0 ? ' has-items' : '');
+        echo '<button class="wisecart-trigger ' . esc_attr($position_class) . ' ' . esc_attr($style_class) . ' ' . esc_attr($look_class) . '" aria-label="' . esc_attr__('Open Cart', 'wisecampaign') . '">';
         $icon_svg = '<svg class="wisecart-trigger-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
         $text_span = '<span class="wisecart-trigger-text">' . $text . '</span>';
         if ($style === 'icon_and_text') {
@@ -593,6 +926,8 @@ class WiseCart
         if (WC()->cart && !WC()->cart->is_empty() && !did_action('woocommerce_after_calculate_totals')) {
             WC()->cart->calculate_totals();
         }
+        // Goals are worked out again for every render: the cart may have changed since the last one
+        $this->goal_state = null;
 
         ob_start();
         $template_path = WISECAMPAIGN_DIR_PATH . 'includes/features/templates/wise-cart-content.php';
@@ -606,7 +941,8 @@ class WiseCart
     {
         $item_count = WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
         $count_visibility_class = $item_count > 0 ? '' : ' wisecart-count-hidden';
-        $fragments['div#wisecart-container'] = '<div id="wisecart-container" class="wisecart-container">' . $this->get_cart_content_html() . '</div>';
+        // Only the cart: the drawer's checkout form stays, WooCommerce's checkout script is bound to it
+        $fragments['div#wisecart-container > div.wisecart-inner'] = $this->get_cart_content_html();
         $fragments['span.wisecart-trigger-count'] = '<span class="wisecart-trigger-count' . esc_attr($count_visibility_class) . '">' . esc_html($item_count) . '</span>';
         return $fragments;
     }
@@ -620,11 +956,13 @@ class WiseCart
 
     public function replace_default_pages()
     {
-        if (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received')) {
+        // Order received, Pay for order and other checkout endpoints stay pages; so does the checkout
+        // page when the drawer sends shoppers there (?wisecart-page=1)
+        if ((function_exists('is_wc_endpoint_url') && is_wc_endpoint_url()) || isset($_GET['wisecart-page'])) {
             return;
         }
 
-        if (($this->get_option('wc_replace_cart_page') === 'yes' && is_cart()) || ($this->get_option('wc_replace_checkout_page') === 'yes' && is_checkout())) {
+        if (($this->get_option('wc_replace_cart_page') === 'yes' && is_cart()) || (is_checkout() && $this->is_drawer_checkout())) {
             // wisecart.js opens the drawer on the shop page, on its checkout form when the shopper was headed to checkout
             wp_safe_redirect(add_query_arg('open-wisecart', is_checkout() ? 'checkout' : 'cart', wc_get_page_permalink('shop')));
             exit();

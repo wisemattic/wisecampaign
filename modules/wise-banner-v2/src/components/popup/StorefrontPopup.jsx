@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import PopupShell from './PopupShell';
 import PopupContent, { getPopupWidth } from './PopupContent';
 import { createTracker } from '../../utils/analytics';
@@ -18,10 +18,11 @@ const TITLE_ID = 'wise-banner-v2-popup-title';
  * and remembers it for the configured number of days. Impressions are counted when the
  * popup opens, not on page load, so the click-through rate stays honest.
  */
-const StorefrontPopup = ({ config, tracking, isPro, effectLayer = null }) => {
+const StorefrontPopup = ({ config, tracking, isPro, effectLayer = null, preview = false }) => {
     const touch = useMemo(isTouchDevice, []);
+    // An admin's preview opens the popup right away, on any device, and is not remembered
     const allowed = useMemo(
-        () => canShowPopup(config) && (!touch || config.showOnMobile !== false),
+        () => !preview && canShowPopup(config) && (!touch || config.showOnMobile !== false),
         // Decided once per page view.
         // eslint-disable-next-line react-hooks/exhaustive-deps
         []
@@ -52,6 +53,15 @@ const StorefrontPopup = ({ config, tracking, isPro, effectLayer = null }) => {
             }
         }
     });
+
+    useEffect(() => {
+        if (!preview) return undefined;
+        const timer = setTimeout(() => {
+            setHasOpened(true);
+            setIsOpen(true);
+        }, 800);
+        return () => clearTimeout(timer);
+    }, [preview]);
 
     if (!isOpen) return null;
 

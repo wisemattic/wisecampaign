@@ -173,6 +173,8 @@ class ModuleManager
                 'nonce' => wp_create_nonce('wp_rest'),
 
                 'moduleId' => $id,
+                // Storefront links that show a design to this admin only, before it goes live
+                'previewUrls' => class_exists('\\WISECAMPAIGN\\Classes\\StorefrontPreview') ? \WISECAMPAIGN\Classes\StorefrontPreview::urls() : (object) [],
                 'wc' => [
                     'isActive' => $is_wc_active,
                     'isInstalled' => $is_wc_installed,

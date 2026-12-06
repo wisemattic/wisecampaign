@@ -121,7 +121,8 @@ const DEFAULT_CONFIG = {
     position: 'top',
     isSticky: false,
     hideBranding: false,
-    isActive: true
+    // Off until the store owner switches it on
+    isActive: false
 };
 
 // Design keys that belong to a layout. They reset to defaults when switching
@@ -1055,7 +1056,6 @@ function App() {
     const loadedSlotsRef = React.useRef({ bar: false, popup: false });
     const [isLoading, setIsLoading] = useState(true);
     const [showStatusConfirm, setShowStatusConfirm] = useState(false);
-    const [showDisabledOverlay, setShowDisabledOverlay] = useState(true);
     const [showProModal, setShowProModal] = useState(false);
     const [proModalReason, setProModalReason] = useState('');
     const [globalToast, setGlobalToast] = useState(null);
@@ -1068,8 +1068,10 @@ function App() {
 
     // Visitors can close banners that show a close button; remembered for the browser session.
     const getDismissKey = (cfg) => `wise-banner-v2-dismissed:${cfg?.id || ''}:${cfg?.endDate || ''}`;
+    // An admin's preview link (?wisecampaign_preview=banner|popup) shows the design at once
+    const storefrontPreview = isStorefront ? (window.wiseBannerData?.preview || '') : '';
     const [isDismissed, setIsDismissed] = useState(() => {
-        if (!isStorefront) return false;
+        if (!isStorefront || storefrontPreview) return false;
         try {
             return window.sessionStorage.getItem(getDismissKey(window.wiseBannerData?.config)) === '1';
         } catch (e) {
@@ -1092,12 +1094,6 @@ function App() {
         }
         setIsDismissed(true);
     };
-
-    useEffect(() => {
-        if (!config.isActive) {
-            setShowDisabledOverlay(true);
-        }
-    }, [config.isActive]);
 
     // One impression per page view, plus one unique visitor per browser session.
     const viewTrackedRef = React.useRef(false);
@@ -1324,6 +1320,8 @@ function App() {
     };
 
     const designLabel = isPopupSlot ? 'Popup' : 'Banner';
+    // Opens the storefront with the saved design, visible to this admin only
+    const storefrontPreviewUrl = window.wiseModuleData?.previewUrls?.[isPopupSlot ? 'popup' : 'banner'] || '';
 
     const requestStatusChange = () => {
         if (isLoading) return;
@@ -1959,6 +1957,7 @@ function App() {
                 config={{ ...DEFAULT_POPUP_CONFIG, ...storefrontPopup }}
                 tracking={window.wiseBannerData?.tracking}
                 isPro={isPro}
+                preview={storefrontPreview === 'popup'}
                 effectLayer={
                     <BackgroundEffectLayer
                         effect={isPro ? storefrontPopup.bgEffect : 'none'}
@@ -2384,7 +2383,7 @@ function App() {
                                     <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">
                                         {config.isActive
                                             ? <span className="text-emerald-500">Currently Active</span>
-                                            : (isPopupSlot ? 'Off: preview only' : 'Feature Disabled')}
+                                            : 'Not live yet'}
                                     </div>
                                 </div>
                             </div>
@@ -2392,6 +2391,17 @@ function App() {
                                 <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${config.isActive ? 'right-1' : 'left-1'}`} />
                             </div>
                         </div>
+                        {storefrontPreviewUrl && (
+                            <a
+                                href={storefrontPreviewUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-3 flex items-center justify-center gap-1.5 w-full py-2 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-600 no-underline hover:border-blue-200 hover:text-blue-600 transition-colors"
+                                title="Shows your last saved design. Only you can see it."
+                            >
+                                <Eye size={13} /> Preview on your store
+                            </a>
+                        )}
                         {isPopupSlot && (
                             <p className="m-0 mt-3 px-1 text-[10px] leading-relaxed text-slate-400 font-medium">
                                 Opens once when a visitor is about to leave: the cursor heads for the browser tabs on desktop, a quick scroll up on phones. Runs alongside your banner.
@@ -2400,7 +2410,8 @@ function App() {
                     </div>
 
                     {/* The bar must be on to edit it (existing behavior); the popup can be designed before it goes live. */}
-                    <div className={`flex flex-col flex-1 transition-all duration-300 ${!config.isActive && !isPopupSlot ? 'opacity-40 grayscale pointer-events-none select-none filter blur-[1px]' : ''}`}>
+                    {/* Editable while off: design first, then go live */}
+                    <div className="flex flex-col flex-1">
                         <div className="p-4 border-b border-slate-100">
                             <div className="flex items-center justify-between mb-4">
                                 <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Template</span>
@@ -3816,29 +3827,29 @@ function App() {
                         </div>
                     )}
 
-                    {!isPopupSlot && !config.isActive && showDisabledOverlay && (
-                        <div className="absolute inset-0 z-50 flex items-center justify-center backdrop-blur-[2px] bg-slate-900/10 transition-all duration-500">
-                            <div className="bg-white/90 backdrop-blur-md p-8 rounded-3xl shadow-2xl border border-white flex flex-col items-center gap-4 max-w-sm text-center animate-in fade-in zoom-in duration-300 relative">
-                                <button
-                                    onClick={() => setShowDisabledOverlay(false)}
-                                    className="absolute top-4 right-4 p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400"
+                    {!isLoading && !config.isActive && (
+                        <div className="mx-6 sm:mx-8 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                            <AlertCircle size={18} className="text-amber-500 shrink-0" />
+                            <p className="m-0 flex-1 min-w-[220px] text-xs font-medium leading-relaxed text-amber-900">
+                                <b>Not live yet.</b> Visitors won't see this {designLabel.toLowerCase()} until you turn it on. Save your design, preview it on your store, then go live.
+                            </p>
+                            {storefrontPreviewUrl && (
+                                <a
+                                    href={storefrontPreviewUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="shrink-0 px-3 py-2 rounded-lg border border-amber-300 bg-white text-xs font-bold text-amber-900 no-underline hover:bg-amber-100 transition-colors"
                                 >
-                                    <X size={18} />
-                                </button>
-                                <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-                                    <AlertCircle size={32} />
-                                </div>
-                                <h3 className="text-xl font-black text-[#0F172A] tracking-tight">Banner Disabled</h3>
-                                <p className="text-slate-500 text-xs font-medium leading-relaxed">
-                                    This banner is currently inactive and hidden from storefront visitors.
-                                </p>
-                                <button
-                                    onClick={() => setShowStatusConfirm(true)}
-                                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-200 transition-all active:scale-95 text-xs"
-                                >
-                                    Activate Banner Now
-                                </button>
-                            </div>
+                                    Preview on your store
+                                </a>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setShowStatusConfirm(true)}
+                                className="shrink-0 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white transition-colors"
+                            >
+                                Go live
+                            </button>
                         </div>
                     )}
 

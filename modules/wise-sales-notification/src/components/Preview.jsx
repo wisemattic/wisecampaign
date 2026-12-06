@@ -134,7 +134,7 @@ function StorePage({ isMobile }) {
     );
 }
 
-export default function Preview({ look, item, visible, device, position, emptyReason, enabled, onEnable }) {
+export default function Preview({ look, item, visible, device, position, emptyReason }) {
     const isMobile = device === 'mobile';
     const offsets = isMobile
         ? { ...(position.startsWith('top') ? { top: 20 } : { bottom: 45 }), left: 12, right: 12 }
@@ -155,27 +155,7 @@ export default function Preview({ look, item, visible, device, position, emptyRe
 
     return (
         <div className="relative flex-1 flex justify-center items-start p-6 sm:p-8 pt-2">
-            {!enabled && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center backdrop-blur-[2px] bg-slate-900/10">
-                    <div className="bg-white/90 backdrop-blur-md p-8 rounded-3xl shadow-2xl border border-solid border-white flex flex-col items-center gap-4 max-w-sm text-center wsn-fade-in">
-                        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-                            <AlertCircle size={32} />
-                        </div>
-                        <h3 className="m-0 text-xl font-black text-[#0F172A] tracking-tight">Sales Notification Is Off</h3>
-                        <p className="m-0 text-slate-500 text-xs font-medium leading-relaxed">
-                            Visitors don't see any purchase popups. Turn it on to show them on your site.
-                        </p>
-                        <button
-                            type="button"
-                            onClick={onEnable}
-                            className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-200 transition-all active:scale-95 text-xs"
-                        >
-                            Turn On Sales Notification
-                        </button>
-                    </div>
-                </div>
-            )}
-
+            {/* While notifications are off, the page shows a "Not live yet" note above; the design stays visible */}
             {isMobile ? (
                 <div className="w-[375px] max-w-full bg-slate-900 rounded-[44px] p-3 shadow-[0_25px_60px_rgba(0,0,0,0.3)] border-4 border-solid border-slate-800 flex flex-col my-2">
                     <div className="px-5 pt-1 pb-2 flex items-center justify-between text-white text-[11px] font-semibold select-none">

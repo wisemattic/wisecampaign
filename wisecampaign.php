@@ -6,7 +6,7 @@ use WISECAMPAIGN\Classes\SalesNotification;
  * Plugin Name:       wiseCampaign - WooCommerce Conversions Made Easy
  * Plugin URI:        https://wisemattic.com/wisecampaign
  * Description:       Take Your WooCommerce Store to the Next Level with wiseCampaign: Top Bar Banners, StockBar, Doscounts, Direct Checkout, Sales Notifications and More!
- * Version:           2.2.0
+ * Version:           2.2.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Tested up to:      7.1
@@ -26,7 +26,7 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('WISECAMPAIGN_VERSION')) {
-    define('WISECAMPAIGN_VERSION', '2.2.0');
+    define('WISECAMPAIGN_VERSION', '2.2.1');
 }
 
 
@@ -140,6 +140,8 @@ use WISECAMPAIGN\Classes\Menu;
 use WISECAMPAIGN\Classes\Register;
 use WISECAMPAIGN\Classes\StockBar;
 use WISECAMPAIGN\Classes\WiseBannerV2;
+use WISECAMPAIGN\Classes\LiveDefaults;
+use WISECAMPAIGN\Classes\StorefrontPreview;
 
 /**
  * Main class for the WiseCampaign plugin
@@ -255,6 +257,8 @@ class Wisecampaign
         ]);
 
         Modules::getInstance();
+        // Admins can see a design on the storefront before it goes live
+        StorefrontPreview::getInstance();
         // Store-wide analytics for every module; always on, modules that are off simply report nothing
         WISECAMPAIGN\Classes\Analytics::getInstance();
 
@@ -316,6 +320,8 @@ class Wisecampaign
         //     );
         // }
 
+        // Before any default is written: stores that already ran wiseCampaign keep what is on
+        LiveDefaults::maybe_upgrade();
         $this->wise_campaign_create_banner_table();
     }
 

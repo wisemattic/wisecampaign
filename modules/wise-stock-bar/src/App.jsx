@@ -39,6 +39,48 @@ const PRODUCT_POSITIONS = [
 // Sample numbers for the preview
 const SAMPLE_STOCK = { stock: 12, sold: 21 };
 
+// "Show the bar" and "Stock numbers", ids match StockBar::get_bar_data()
+const SHOW_WHEN = [
+    { id: 'always', label: 'Always', desc: () => 'While the product is in stock' },
+    { id: 'low', label: 'When stock is low', desc: (woo) => `At ${woo?.lowStock ?? 2} or fewer left: WooCommerce's low stock threshold (a product's own threshold comes first)` },
+    { id: 'custom', label: 'At a number I choose', desc: () => 'Only when stock drops to your number' },
+];
+const WOO_FORMATS = {
+    always: () => 'Always show the quantity',
+    low_amount: (woo) => `Only when low (${woo?.lowStock ?? 2} or fewer)`,
+    no_amount: () => 'Never show the quantity',
+};
+const STOCK_NUMBERS = [
+    { id: 'woocommerce', label: 'Follow WooCommerce', desc: (woo) => `Stock display format: ${(WOO_FORMATS[woo?.stockFormat] || WOO_FORMATS.always)(woo)}` },
+    { id: 'always', label: 'Always show', desc: () => 'Items left, sold and the total' },
+    { id: 'never', label: 'Never show', desc: () => 'The bar stays, without the numbers' },
+];
+
+// A list of choices, styled like the placement buttons
+const ChoiceList = ({ options, value, onChange, woo, children }) => (
+    <div className="space-y-1.5">
+        {options.map((o) => {
+            const selected = value === o.id;
+            return (
+                <div key={o.id}>
+                    <button
+                        type="button"
+                        onClick={() => onChange(o.id)}
+                        className={`w-full flex items-start gap-2.5 p-2.5 rounded-lg border text-left transition-all ${selected ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}`}
+                    >
+                        <span className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded-full border-2 ${selected ? 'border-blue-600 bg-white shadow-[inset_0_0_0_2px_#fff] !bg-blue-600' : 'border-slate-300 bg-white'}`} />
+                        <span>
+                            <span className={`block text-xs font-black ${selected ? 'text-blue-600' : 'text-slate-700'}`}>{o.label}</span>
+                            <span className="block text-[10px] text-slate-400 font-medium leading-snug">{o.desc(woo)}</span>
+                        </span>
+                    </button>
+                    {selected && children?.(o.id)}
+                </div>
+            );
+        })}
+    </div>
+);
+
 // Defaults must match StockBar::get_template_defaults() in includes/Classes/StockBar.php.
 // Texts take {stock} (items left), {sold} and {total}.
 const TEMPLATES = [
@@ -172,21 +214,21 @@ function App() {
         displayOnShopPage: false,
         displayOnProductPage: true,
         productPosition: 'before_form',
-        hideDefaultStock: true
+        hideDefaultStock: true,
+        showWhen: 'always',
+        showBelow: 10,
+        stockNumbers: 'woocommerce'
     });
+    // WooCommerce > Settings > Products > Inventory (read only, from the settings endpoint)
+    const [woo, setWoo] = useState(null);
     const [previewPage, setPreviewPage] = useState('product');
 
     const [isEnabled, setIsEnabled] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [showStatusConfirm, setShowStatusConfirm] = useState(false);
-    const [showDisabledOverlay, setShowDisabledOverlay] = useState(true);
-
-    useEffect(() => {
-        if (!isEnabled) {
-            setShowDisabledOverlay(true);
-        }
-    }, [isEnabled]);
+    // Opens a product page with the saved stock bar, visible to this admin only
+    const storefrontPreviewUrl = window.wiseModuleData?.previewUrls?.stockbar || '';
 
     // The storefront is rendered by PHP (StockBar::render_stock_bar()); this app is the admin editor only.
     useEffect(() => {
@@ -226,7 +268,9 @@ function App() {
             const resSettings = await fetch(`${baseUrl}stockbars/setting`, { headers });
             const settings = await resSettings.json();
             if (settings) {
-                setDisplaySettings(prev => ({ ...prev, ...settings }));
+                const { woo: inventory, ...display } = settings;
+                setWoo(inventory || null);
+                setDisplaySettings(prev => ({ ...prev, ...display }));
             }
 
             // Fetch Status
@@ -331,14 +375,30 @@ function App() {
 
     const handleContentChange = handleConfigChange; // Unify handlers
 
+    // The preview follows the stock rules: with "only when low" the sample has as few left as the
+    // rule needs, and the numbers show or hide like on the store (StockBar::get_bar_data())
+    const lowStock = woo?.lowStock ?? 2;
+    const wooFormat = woo?.stockFormat || 'always';
+    const showLimit = displaySettings.showWhen === 'low' ? lowStock
+        : displaySettings.showWhen === 'custom' ? Math.max(1, parseInt(displaySettings.showBelow, 10) || 1) : null;
+    const sampleStock = showLimit === null ? SAMPLE_STOCK.stock : Math.max(1, Math.min(SAMPLE_STOCK.stock, showLimit));
+    const showNumbers = displaySettings.stockNumbers === 'always' ? true
+        : displaySettings.stockNumbers === 'never' ? false
+            : wooFormat === 'no_amount' ? false : wooFormat === 'low_amount' ? sampleStock <= lowStock : true;
+    // WooCommerce's own stock line, worded by its stock display format
+    const wooStockText = wooFormat === 'no_amount' ? 'In stock'
+        : wooFormat === 'low_amount' ? (sampleStock <= lowStock ? `Only ${sampleStock} left in stock` : 'In stock')
+            : `${sampleStock} in stock`;
+
     const renderBar = (context = 'single') => (
         <StockBarMarkup
             templateId={selectedTemplateId}
             config={activeConfig}
             defaults={activeTemplate.config}
-            stock={SAMPLE_STOCK.stock}
+            stock={sampleStock}
             sold={SAMPLE_STOCK.sold}
             context={context}
+            numbers={showNumbers}
         />
     );
 
@@ -522,7 +582,7 @@ function App() {
                                 <div>
                                     <div className="text-sm font-black text-slate-700 uppercase tracking-tight">Stock Bar Status</div>
                                     <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">
-                                        {isEnabled ? <span className="text-emerald-500">Currently Active</span> : 'Feature Disabled'}
+                                        {isEnabled ? <span className="text-emerald-500">Currently Active</span> : 'Not live yet'}
                                     </div>
                                 </div>
                             </div>
@@ -530,10 +590,22 @@ function App() {
                                 <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${isEnabled ? 'right-1' : 'left-1'}`} />
                             </div>
                         </div>
+                        {storefrontPreviewUrl && (
+                            <a
+                                href={storefrontPreviewUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-3 flex items-center justify-center gap-1.5 w-full py-2 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-600 no-underline hover:border-blue-200 hover:text-blue-600 transition-colors"
+                                title="Shows your last saved design on a product page. Only you can see it."
+                            >
+                                <Eye size={13} /> Preview on your store
+                            </a>
+                        )}
                         <PerformanceCard module="stockbar" />
                     </div>
 
-                    <div className={`flex flex-col flex-1 transition-all duration-300 ${!isEnabled ? 'opacity-40 grayscale pointer-events-none select-none filter blur-[1px]' : ''}`}>
+                    {/* Editable while off: design first, then go live */}
+                    <div className="flex flex-col flex-1">
                         <div className="p-4 border-b border-slate-100">
                             <div className="flex items-center justify-between mb-4">
                                 <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Template</span>
@@ -866,6 +938,93 @@ function App() {
                                             })}
                                         </div>
                                     )}
+
+                                    {/* Stock rules, in step with WooCommerce > Settings > Products > Inventory */}
+                                    <div className="mt-8 space-y-3">
+                                        <div>
+                                            <h3 className="text-sm font-black">Stock Rules</h3>
+                                            <p className="text-[11px] text-slate-400 leading-relaxed mt-1">Works with your WooCommerce inventory settings.</p>
+                                        </div>
+
+                                        {woo && (
+                                            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">WooCommerce inventory</span>
+                                                    <a href={woo.settingsUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-blue-600 no-underline hover:underline">Change &rarr;</a>
+                                                </div>
+                                                <dl className="m-0 mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[11px]">
+                                                    {[
+                                                        ['Stock management', woo.manageStock ? 'On' : 'Off'],
+                                                        ['Products tracking stock', woo.tracked.toLocaleString()],
+                                                        ['Low stock threshold', woo.lowStock],
+                                                        ['Out of stock threshold', woo.noStock],
+                                                        ['Stock display format', (WOO_FORMATS[woo.stockFormat] || WOO_FORMATS.always)(woo)],
+                                                        ['Out of stock items', woo.hideOutOfStock ? 'Hidden from the catalog' : 'Shown in the catalog'],
+                                                    ].map(([k, v]) => (
+                                                        <React.Fragment key={k}>
+                                                            <dt className="text-slate-500 font-medium">{k}</dt>
+                                                            <dd className="m-0 text-right font-bold text-slate-700">{v}</dd>
+                                                        </React.Fragment>
+                                                    ))}
+                                                </dl>
+                                            </div>
+                                        )}
+
+                                        {woo && !woo.manageStock && (
+                                            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold leading-relaxed">
+                                                <AlertCircle size={14} className="shrink-0 mt-px" />
+                                                <span>Stock management is off in WooCommerce, so products have no stock count and the stock bar can't show. Turn on "Enable stock management".</span>
+                                            </div>
+                                        )}
+                                        {woo && woo.manageStock && woo.tracked === 0 && (
+                                            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold leading-relaxed">
+                                                <AlertCircle size={14} className="shrink-0 mt-px" />
+                                                <span>No product tracks its stock yet. Turn on "Track stock quantity" in a product's Inventory tab and the bar shows there.</span>
+                                            </div>
+                                        )}
+
+                                        <div className="space-y-1.5">
+                                            <div className="text-xs font-black">Show the bar</div>
+                                            <ChoiceList
+                                                options={SHOW_WHEN}
+                                                value={displaySettings.showWhen || 'always'}
+                                                woo={woo}
+                                                onChange={(id) => { setDisplaySettings(prev => ({ ...prev, showWhen: id })); setPreviewPage('product'); }}
+                                            >
+                                                {(id) => id === 'custom' && (
+                                                    <label className="flex items-center gap-2 mt-1.5 pl-7 text-[11px] font-bold text-slate-600">
+                                                        At
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            value={displaySettings.showBelow ?? 10}
+                                                            onChange={(e) => setDisplaySettings(prev => ({ ...prev, showBelow: e.target.value }))}
+                                                            className="w-20 h-8 px-2 rounded-md border border-slate-200 text-xs font-bold"
+                                                        />
+                                                        or fewer left
+                                                    </label>
+                                                )}
+                                            </ChoiceList>
+                                            {displaySettings.showWhen === 'low' && woo && woo.lowStock < 1 && (
+                                                <p className="m-0 text-[10px] font-bold text-amber-700">WooCommerce's low stock threshold is 0, so the bar only shows on products with a threshold of their own.</p>
+                                            )}
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <div className="text-xs font-black">Stock numbers</div>
+                                            <ChoiceList
+                                                options={STOCK_NUMBERS}
+                                                value={displaySettings.stockNumbers || 'woocommerce'}
+                                                woo={woo}
+                                                onChange={(id) => { setDisplaySettings(prev => ({ ...prev, stockNumbers: id })); setPreviewPage('product'); }}
+                                            />
+                                        </div>
+
+                                        <p className="m-0 text-[10px] text-slate-400 font-medium leading-relaxed">
+                                            Out of stock products never show the bar. WooCommerce counts a product as out of stock at {woo?.noStock ?? 0} or fewer left (out of stock threshold), and the bar also stays off while a product is on backorder.
+                                        </p>
+                                    </div>
                                 </section>
                             )}
                         </div>
@@ -874,32 +1033,25 @@ function App() {
 
                 {/* Preview Area */}
                 <main className="flex-1 overflow-y-auto p-12 flex justify-center items-start relative">
-                    {!isEnabled && showDisabledOverlay && (
-                        <div className="absolute inset-0 z-50 flex items-center justify-center backdrop-blur-[2px] bg-slate-900/10 transition-all duration-500">
-                            <div className="bg-white/90 backdrop-blur-md p-8 rounded-3xl shadow-2xl border border-white flex flex-col items-center gap-4 max-w-sm text-center animate-in fade-in zoom-in duration-300 relative">
-                                <button
-                                    onClick={() => setShowDisabledOverlay(false)}
-                                    className="absolute top-4 right-4 p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400"
-                                >
-                                    <X size={18} />
-                                </button>
-                                <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                                    <Power size={32} />
-                                </div>
-                                <div>
-                                    <h3 className="text-xl font-black text-slate-800 tracking-tight">Feature Disabled</h3>
-                                    <p className="text-sm font-medium text-slate-500 mt-1">Stock bars will not be visible on your storefront until activated.</p>
-                                </div>
-                                <button
-                                    onClick={() => setShowStatusConfirm(true)}
-                                    className="mt-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-full shadow-lg shadow-blue-200 transition-all active:scale-95"
-                                >
-                                    Activate Now
+                    <div className={`transition-all duration-300 w-full max-w-5xl ${device === 'mobile' ? 'max-w-[375px]' : ''}`}>
+                        {!isLoading && !isEnabled && (
+                            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                                <AlertCircle size={18} className="text-amber-500 shrink-0" />
+                                <p className="m-0 flex-1 min-w-[220px] text-xs font-medium leading-relaxed text-amber-900">
+                                    <b>Not live yet.</b> Visitors won't see the stock bar until you turn it on. Save your design, preview it on your store, then go live.
+                                </p>
+                                {storefrontPreviewUrl && (
+                                    <a href={storefrontPreviewUrl} target="_blank" rel="noopener noreferrer"
+                                        className="shrink-0 px-3 py-2 rounded-lg border border-amber-300 bg-white text-xs font-bold text-amber-900 no-underline hover:bg-amber-100 transition-colors">
+                                        Preview on your store
+                                    </a>
+                                )}
+                                <button onClick={() => setShowStatusConfirm(true)}
+                                    className="shrink-0 px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-xs font-bold text-white transition-colors">
+                                    Go live
                                 </button>
                             </div>
-                        </div>
-                    )}
-                    <div className={`transition-all duration-300 w-full max-w-5xl ${device === 'mobile' ? 'max-w-[375px]' : ''}`}>
+                        )}
                         <div className="flex items-center justify-between mb-4">
                             <div className="flex bg-white p-1 rounded-lg border border-slate-200 shadow-sm">
                                 {[
@@ -917,7 +1069,7 @@ function App() {
                                 ))}
                             </div>
                             <span className="text-[11px] font-bold text-slate-400">
-                                Sample product: {SAMPLE_STOCK.stock} in stock, {SAMPLE_STOCK.sold} sold
+                                Sample product: {sampleStock} in stock, {SAMPLE_STOCK.sold} sold
                             </span>
                         </div>
 
@@ -977,7 +1129,7 @@ function App() {
 
                                             {/* WooCommerce's own stock line, unless the stock bar setting hides it */}
                                             {(!displaySettings.displayOnProductPage || displaySettings.hideDefaultStock === false) && (
-                                                <p className="mb-4 text-sm font-semibold text-emerald-700">● {SAMPLE_STOCK.stock} in stock</p>
+                                                <p className="mb-4 text-sm font-semibold text-emerald-700">● {wooStockText}</p>
                                             )}
 
                                             {displaySettings.displayOnProductPage && (displaySettings.productPosition || 'before_form') === 'before_form' && renderBar()}

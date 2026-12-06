@@ -29,10 +29,27 @@ export const UPGRADE_URL = 'https://wisemattic.com/wisecampaign/pricing';
 
 export const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0);
 
+// Points before rounding: 4.99 at 2 points per 1 is 9.98
+export const exactPoints = (settings, amount, multiplier = 1) => {
+    const per = num(settings.earnAmount);
+    return per > 0 ? (num(amount) / per) * num(settings.earnPoints) * multiplier : 0;
+};
+
+// Same as Earning::points_for_amount(): earnRounding is down, nearest, up or full (only full amounts count)
 export const pointsFor = (settings, amount, multiplier = 1) => {
     const per = num(settings.earnAmount);
-    if (!settings.earnPurchase || per <= 0) return 0;
-    return Math.floor((num(amount) / per) * num(settings.earnPoints) * multiplier + 1e-6);
+    if (!settings.earnPurchase || per <= 0 || num(amount) <= 0) return 0;
+    const exact = exactPoints(settings, amount, multiplier);
+    switch (settings.earnRounding) {
+        case 'full':
+            return Math.floor(Math.floor(num(amount) / per + 1e-6) * num(settings.earnPoints) * multiplier + 1e-6);
+        case 'nearest':
+            return Math.round(exact);
+        case 'up':
+            return Math.ceil(exact - 1e-6);
+        default:
+            return Math.floor(exact + 1e-6);
+    }
 };
 
 export const pointValue = (settings) => num(settings.redeemAmount) / Math.max(1, num(settings.redeemPoints));

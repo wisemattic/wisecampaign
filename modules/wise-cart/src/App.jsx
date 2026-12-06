@@ -23,6 +23,7 @@ import {
     Gift,
     PanelRightOpen,
     Receipt,
+    Sparkles,
     Store,
 } from 'lucide-react';
 import Preview from './components/Preview.jsx';
@@ -58,6 +59,53 @@ const BUTTON_STYLES = [
     { id: 'text_only', label: 'Text' },
     { id: 'icon_and_text', label: 'Icon + Text' },
 ];
+
+// Ids must match WiseCart::sanitize_settings() and the wisecart-trigger--design-* classes in wisecart.css.
+const BUTTON_DESIGNS = [
+    { id: 'classic', label: 'Classic' },
+    { id: 'soft', label: 'Soft' },
+    { id: 'gradient', label: 'Gradient' },
+    { id: 'glass', label: 'Glass' },
+    { id: 'outline', label: 'Outline' },
+    { id: 'ring', label: 'Ring' },
+];
+
+// Designs that draw the icon and text in the Background colour
+const ACCENT_ICON_DESIGNS = ['soft', 'glass', 'outline'];
+
+const BUTTON_ANIMATIONS = [
+    { id: 'none', label: 'None', desc: 'Stays still' },
+    { id: 'pop', label: 'Pop', desc: 'Pops when a product is added' },
+    { id: 'pulse', label: 'Pulse', desc: 'A soft ring every few seconds' },
+    { id: 'wiggle', label: 'Wiggle', desc: 'A small shake now and then' },
+    { id: 'float', label: 'Float', desc: 'Floats gently up and down' },
+    { id: 'glow', label: 'Glow', desc: 'A soft breathing glow' },
+];
+
+const mix = (color, percent, other) => `color-mix(in srgb, ${color} ${percent}%, ${other})`;
+
+// A small cart button drawn in each design, in the store's colours (close to wisecart.css).
+function DesignSwatch({ id, bg, icon, animation = '' }) {
+    const looks = {
+        classic: { background: bg, color: icon, boxShadow: '0 4px 10px rgba(0,0,0,.25)' },
+        soft: { background: mix(bg, 12, '#fff'), color: bg, boxShadow: `0 6px 14px -6px ${mix(bg, 60, 'transparent')}, inset 0 0 0 1px ${mix(bg, 20, 'transparent')}` },
+        gradient: { background: `linear-gradient(135deg, ${mix(bg, 62, '#fff')} 0%, ${bg} 55%, ${mix(bg, 72, '#000')} 100%)`, color: icon, boxShadow: `0 6px 14px -6px ${mix(bg, 70, 'transparent')}, inset 0 1px 0 rgba(255,255,255,.35)` },
+        glass: { background: 'rgba(255,255,255,.6)', backdropFilter: 'blur(6px)', color: bg, boxShadow: '0 4px 12px rgba(15,23,42,.18), inset 0 0 0 1px rgba(255,255,255,.9)' },
+        outline: { background: '#fff', color: bg, boxShadow: `inset 0 0 0 2px ${bg}, 0 3px 8px rgba(0,0,0,.1)` },
+        ring: { background: bg, color: icon, boxShadow: `0 0 0 2px #fff, 0 0 0 3.5px ${bg}, 0 4px 10px rgba(0,0,0,.2)` },
+    };
+    return (
+        <div className="w-full h-12 rounded-md flex items-center justify-center bg-gradient-to-br from-rose-100 via-sky-100 to-amber-100">
+            <span className={`w-8 h-8 rounded-full flex items-center justify-center ${animation}`} style={{ ...(looks[id] || looks.classic), '--wct-accent': bg }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+            </span>
+        </div>
+    );
+}
 
 const PREVIEW_VIEWS = [
     { id: 'button', label: 'Cart Button' },
@@ -350,12 +398,59 @@ export default function App() {
                                     </section>
 
                                     <section className={`space-y-2 ${hidden ? 'opacity-40 pointer-events-none' : ''}`}>
+                                        <SectionTitle>Button Design</SectionTitle>
+                                        <div className="grid grid-cols-3 gap-1.5">
+                                            {BUTTON_DESIGNS.map((d) => (
+                                                <OptionCard
+                                                    key={d.id}
+                                                    selected={settings.wc_button_design === d.id}
+                                                    onClick={() => {
+                                                        update('wc_button_design', d.id);
+                                                        setView('button');
+                                                    }}
+                                                    className="!flex-col !items-stretch gap-1.5 !p-1.5"
+                                                >
+                                                    <DesignSwatch id={d.id} bg={settings.wc_button_background} icon={settings.wc_icon_color} />
+                                                    <span className="text-[11px] text-center">{d.label}</span>
+                                                </OptionCard>
+                                            ))}
+                                        </div>
+                                    </section>
+
+                                    <section className={`space-y-2 ${hidden ? 'opacity-40 pointer-events-none' : ''}`}>
+                                        <SectionTitle>Button Animation</SectionTitle>
+                                        <div className="grid grid-cols-3 gap-1.5">
+                                            {BUTTON_ANIMATIONS.map((a) => (
+                                                <OptionCard
+                                                    key={a.id}
+                                                    selected={settings.wc_button_animation === a.id}
+                                                    onClick={() => {
+                                                        update('wc_button_animation', a.id);
+                                                        setView('button');
+                                                    }}
+                                                    className="!flex-col !items-stretch gap-1.5 !p-1.5"
+                                                >
+                                                    <DesignSwatch id={settings.wc_button_design} bg={settings.wc_button_background} icon={settings.wc_icon_color} animation={`wct-demo-${a.id}`} />
+                                                    <span className="text-[11px] text-center leading-tight">
+                                                        {a.label}
+                                                        <span className="block text-[9px] font-medium text-slate-400">{a.desc}</span>
+                                                    </span>
+                                                </OptionCard>
+                                            ))}
+                                        </div>
+                                        <Hint>Every animation except None also pops the button when a product is added. They only move while the cart has items, and stay still for shoppers who turn off motion on their device.</Hint>
+                                    </section>
+
+                                    <section className={`space-y-2 ${hidden ? 'opacity-40 pointer-events-none' : ''}`}>
                                         <SectionTitle>Button Colors</SectionTitle>
                                         <ColorRow label="Background" value={settings.wc_button_background} onChange={(v) => update('wc_button_background', v)} />
                                         <ColorRow label="Icon & Text" value={settings.wc_icon_color} onChange={(v) => update('wc_icon_color', v)} />
                                         <ColorRow label="Count Badge" value={settings.wc_count_background} onChange={(v) => update('wc_count_background', v)} />
                                         <ColorRow label="Count Number" value={settings.wc_count_text_color} onChange={(v) => update('wc_count_text_color', v)} />
                                         <SliderRow label="Corner Radius" value={parseInt(settings.wc_border_radius, 10) || 0} min={0} max={50} onChange={(v) => update('wc_border_radius', String(v))} />
+                                        {ACCENT_ICON_DESIGNS.includes(settings.wc_button_design) && (
+                                            <Hint>The {BUTTON_DESIGNS.find((d) => d.id === settings.wc_button_design)?.label} design draws the icon and text in the Background color.</Hint>
+                                        )}
                                     </section>
 
                                     <section className="space-y-2">
@@ -383,11 +478,52 @@ export default function App() {
                                             }}
                                         />
                                         {isOn('wc_show_progress_bar') && (
-                                            <Hint>
-                                                {data.goals.length
-                                                    ? `Goals: ${data.goals.map((g) => g.label).join(', ')}.`
-                                                    : 'No goals yet, so the preview shows an example. Set a minimum amount on WooCommerce Free shipping, or add a Total Spend discount in Discount Manager (PRO).'}
-                                            </Hint>
+                                            <div className="space-y-3 wct-fade-in">
+                                                <Hint>
+                                                    {data.goals.length
+                                                        ? `Goals: ${data.goals.map((g) => g.label).join(', ')}.`
+                                                        : 'No goals yet, so the preview shows an example. Set a minimum amount on WooCommerce Free shipping, or add a Total Spend discount in Discount Manager (PRO).'}
+                                                </Hint>
+                                                <div className="space-y-1.5">
+                                                    <FieldLabel htmlFor="wct-free-note">Free delivery line</FieldLabel>
+                                                    <input
+                                                        id="wct-free-note"
+                                                        type="text"
+                                                        value={settings.wc_free_shipping_note}
+                                                        onChange={(e) => {
+                                                            update('wc_free_shipping_note', e.target.value);
+                                                            setView('cart');
+                                                        }}
+                                                        placeholder="Leave empty to hide it"
+                                                        className="w-full bg-white border border-solid border-slate-200 rounded-xl px-4 py-3 text-sm font-bold outline-none focus:border-blue-500 transition-all shadow-sm"
+                                                    />
+                                                    <Hint>Second line while free delivery is the next reward. {'{threshold}'} shows the minimum amount, {'{amount}'} what is still missing. Discount Manager rules (PRO) have their own "wiseCart line".</Hint>
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    <FieldLabel htmlFor="wct-done-note">When every reward is unlocked</FieldLabel>
+                                                    <input
+                                                        id="wct-done-note"
+                                                        type="text"
+                                                        value={settings.wc_goals_done_note}
+                                                        onChange={(e) => {
+                                                            update('wc_goals_done_note', e.target.value);
+                                                            setView('cart');
+                                                        }}
+                                                        placeholder="Leave empty to hide it"
+                                                        className="w-full bg-white border border-solid border-slate-200 rounded-xl px-4 py-3 text-sm font-bold outline-none focus:border-blue-500 transition-all shadow-sm"
+                                                    />
+                                                </div>
+                                                <ToggleRow
+                                                    title="Product suggestions"
+                                                    desc="Products that unlock the next reward in one add"
+                                                    icon={<Sparkles size={14} />}
+                                                    on={isOn('wc_show_suggestions')}
+                                                    onClick={() => {
+                                                        flip('wc_show_suggestions');
+                                                        setView('cart');
+                                                    }}
+                                                />
+                                            </div>
                                         )}
                                         <ToggleRow
                                             title="Discounts & total"
@@ -469,7 +605,12 @@ export default function App() {
                                         <SectionTitle>Replace WooCommerce Pages</SectionTitle>
                                         <ToggleRow title="Cart page" desc="Open wiseCart instead of the cart page" icon={<ShoppingCart size={14} />} on={isOn('wc_replace_cart_page')} onClick={() => flip('wc_replace_cart_page')} />
                                         <ToggleRow title="Checkout page" desc="Show the checkout inside wiseCart" icon={<Receipt size={14} />} on={isOn('wc_replace_checkout_page')} onClick={() => flip('wc_replace_checkout_page')} />
-                                        <Hint>Shoppers who open these pages are sent to your shop with wiseCart open.</Hint>
+                                        <Hint>Shoppers who open these pages are sent to your shop with wiseCart open. The checkout opens in wiseCart when your payment methods are cash on delivery, bank transfer or check.</Hint>
+                                        {isOn('wc_replace_checkout_page') && data?.checkoutPageGateways?.length > 0 && (
+                                            <Notice>
+                                                {data.checkoutPageGateways.join(', ')} {data.checkoutPageGateways.length > 1 ? 'work' : 'works'} only on the checkout page, so shoppers check out there. wiseCart still opens instead of the cart page.
+                                            </Notice>
+                                        )}
                                     </section>
                                 </div>
                             )}
