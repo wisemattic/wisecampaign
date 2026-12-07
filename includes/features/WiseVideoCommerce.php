@@ -374,7 +374,8 @@ class WiseVideoCommerce {
      */
     public function render_product_reels() {
         global $product;
-        if (!$product) {
+        // The theme's sticky add-to-cart bar prints the form again: show the reels only once, on the page
+        if (!$product || \WISECAMPAIGN\Compat\WoodMart::in_sticky_add_to_cart()) {
             return;
         }
 

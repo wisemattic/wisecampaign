@@ -4,7 +4,7 @@ Tags: side cart, loyalty program, bogo, countdown timer, exit intent popup
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.2.1
+Stable tag: 2.3.0
 WC requires at least: 4.0
 WC tested up to: 11.2
 License: GPLv2 or later
@@ -117,6 +117,7 @@ Add a **Buy Now** button that puts the product in the cart and takes the shopper
 ### 5. Live Sales Notifications – Automated Social Proof
 * Popups from your recent WooCommerce orders, or from orders you pick.
 * Set the delay and display time, pick one of 4 corner positions, and choose from 2 free templates (4 more in Pro).
+* Shoppers can close the popups: they stay hidden for the hours you choose (24 by default), on every page.
 * Simulated orders (Pro) can show product photos, your own uploaded photos and logos, or friendly cartoon buyer avatars.
 
 👉 [Sales notification features](https://wisemattic.com/wisecampaign/features/sales-notification/)
@@ -187,7 +188,7 @@ Target products, categories or user roles, set a minimum order value, and schedu
 ---
 
 ## Compatibilities
-wiseCampaign integrates seamlessly with standard WooCommerce hooks, popular WordPress themes (Astra, OceanWP, GeneratePress, Storefront), and modern page builders.
+wiseCampaign integrates seamlessly with standard WooCommerce hooks, popular WordPress themes (Astra, OceanWP, GeneratePress, Storefront, WoodMart), and modern page builders. With WoodMart, wiseCart replaces the theme's side cart, and the floating cart button and popups stay clear of its mobile toolbar, sticky add-to-cart bar and menus.
 
 == Installation ==
 
@@ -318,6 +319,15 @@ Module data stays in your own WordPress database and is never sent to third-part
 * Fonts bundled with the seasonal banner templates: Luckiest Guy (Apache License 2.0), Anton and Playfair Display (SIL Open Font License 1.1).
 
 == Changelog ==
+= v2.3.0 =
+- Added: Sales Notification close button. A shopper who closes a popup sees no more for the hours you choose (24 by default), on every page of your store, also on cached pages. Set 0 to hide them only on the page where they were closed, or turn the button off under Sales Notification → Closing.
+- Added: WoodMart theme compatibility. wiseCart opens instead of WoodMart's side cart, after Add to Cart and from the header and mobile toolbar cart icons.
+- Added: With WoodMart, the wiseCart button and Sales Notification stay above the mobile toolbar and the sticky add-to-cart bar, and the scroll-to-top button moves above the wiseCart button.
+- Added: With WoodMart, StockBar, the wiseRewards points message and video reels no longer repeat inside the sticky add-to-cart bar, and Buy Now sits next to Add to Cart there (on phones it shows there only when it replaces Add to Cart).
+- Fixed: With WoodMart, the wiseCart button showed below the footer instead of floating on the page.
+- Fixed: With WoodMart, the banner, the wiseCart button and Sales Notification covered the theme's menus and side panels.
+- Fixed: With the wiseCart button set to "Hidden", the cart drawer did not open at all, neither after Add to Cart nor from cart links.
+
 = v2.2.1 =
 - Added: wiseCart button designs (Classic, Soft, Gradient, Glass, Outline, Ring) and animations (Pop, Pulse, Wiggle, Float, Glow). Animations only move while the cart has items, and stay still for shoppers who turn off motion on their device.
 - Added: The wiseCart progress bar shows every reward at once: free delivery and, with Pro, each Discount Manager spend reward is a step on the same bar. Write your own free delivery line and the line shown when every reward is unlocked.
@@ -524,6 +534,9 @@ Module data stays in your own WordPress database and is never sent to third-part
 - Initial release
 
 == Upgrade Notice ==
+
+= 2.3.0 =
+Sales Notification gets a close button: shoppers who close it see no popups for 24 hours (you choose). WoodMart theme compatibility for wiseCart, StockBar, Buy Now, the banner and popups. Fixes wiseCart not opening when its button is hidden.
 
 = 2.2.1 =
 New wiseCart design with product suggestions, StockBar stock rules, and a store preview for every design. Fixes wiseCart checkout totals when the shipping method changes. If your WooCommerce stock display format is "Never show quantity", StockBar now shows without numbers.

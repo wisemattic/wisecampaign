@@ -21,6 +21,7 @@ import {
     Smartphone,
     Repeat,
     Users,
+    X,
 } from 'lucide-react';
 import Preview from './components/Preview.jsx';
 import { CornerSketch, ImageGallery, TemplateSketch } from './components/Pickers.jsx';
@@ -686,6 +687,23 @@ export default function App() {
                                         <NumberRow label="Show each popup for" value={settings.display_time} min={1} max={300} unit="sec" onChange={(v) => update('display_time', v)} />
                                         <NumberRow label="Wait between popups" value={settings.delay_time} min={1} max={300} unit="sec" onChange={(v) => update('delay_time', v)} />
                                         <Hint>The first popup appears 3 seconds after the page loads.</Hint>
+                                    </section>
+
+                                    <section className="space-y-2">
+                                        <SectionTitle>Closing</SectionTitle>
+                                        <ToggleRow
+                                            title="Close button"
+                                            desc="Shoppers can close the popups with ×"
+                                            icon={<X size={14} />}
+                                            on={settings.close_button !== '0'}
+                                            onClick={() => update('close_button', settings.close_button === '0' ? '1' : '0')}
+                                        />
+                                        {settings.close_button !== '0' && (
+                                            <div className="space-y-2 wsn-fade-in">
+                                                <NumberRow label="After closing, hide for" value={settings.close_hide_hours} min={0} max={720} unit="hrs" onChange={(v) => update('close_hide_hours', v)} />
+                                                <Hint>On every page, for that shopper's browser. 0 hides them only on the page where they were closed.</Hint>
+                                            </div>
+                                        )}
                                     </section>
 
                                     <section className="space-y-2">

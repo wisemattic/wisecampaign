@@ -58,6 +58,10 @@ class StockBar
             $position = $setting['productPosition'] ?? 'before_form';
             list($hook, $priority) = $positions[$position] ?? $positions['before_form'];
             add_action($hook, function () {
+                // The theme's sticky add-to-cart bar prints the form again; the stock bar does not fit there
+                if (\WISECAMPAIGN\Compat\WoodMart::in_sticky_add_to_cart()) {
+                    return;
+                }
                 $this->cspe_custom_content('single');
             }, $priority);
             $shows = true;

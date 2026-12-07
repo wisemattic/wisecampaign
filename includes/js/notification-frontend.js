@@ -10,8 +10,48 @@
         return;
     }
 
+    // A shopper who closes a popup sees no more for close_hide_hours, on every page, in this browser.
+    // The time of closing is kept in localStorage, so it also works on cached pages. 0 hours: this page only.
+    // An admin's preview link (?wisecampaign_preview=notification, StorefrontPreview.php) always shows the popups.
+    const CLOSED_KEY = 'wisecampaign_notification_closed_at';
+    const hideMs = Math.max(0, parseInt(settings.close_hide_hours, 10) || 0) * 3600 * 1000;
+    const isPreview = /[?&]wisecampaign_preview=notification(&|$)/.test(window.location.search);
+
+    function closedRecently() {
+        if (isPreview || !hideMs) {
+            return false;
+        }
+        try {
+            const closedAt = parseInt(window.localStorage.getItem(CLOSED_KEY), 10);
+            return closedAt > 0 && Date.now() - closedAt < hideMs;
+        } catch (e) {
+            return false; // storage blocked: nothing was saved either
+        }
+    }
+
+    if (closedRecently()) {
+        return;
+    }
+
     let currentIndex = 0;
     let notificationQueue = [...notifications];
+    let closed = false;
+    let timer = null;
+
+    function closeNotifications(event) {
+        event.preventDefault();
+        event.stopPropagation(); // the popup itself links to the product
+        closed = true;
+        clearTimeout(timer);
+        container.classList.remove('show');
+        if (hideMs && !isPreview) {
+            try {
+                window.localStorage.setItem(CLOSED_KEY, String(Date.now()));
+            } catch (e) {
+                // storage blocked: the popups stay closed on this page only
+            }
+        }
+    }
 
     // Buyer names come from checkout forms and product names from admins, so escape before using innerHTML.
     function esc(value) {
@@ -33,6 +73,11 @@
     }
 
     function showNextNotification() {
+        // Closed here, or in another tab since this page loaded
+        if (closed || closedRecently()) {
+            return;
+        }
+
         // Check if we need to loop or stop
         if (currentIndex >= notificationQueue.length) {
             if (settings.loop === '1') {
@@ -119,6 +164,7 @@
           </div>
 
         </div>
+        ${settings.close_button === '0' ? '' : '<button type="button" class="wisecampaign-notification-close" aria-label="Close">&times;</button>'}
       </div>`;
 
 
@@ -131,6 +177,10 @@
                 window.location.href = productUrl;
             });
         }
+        const closeButton = container.querySelector('.wisecampaign-notification-close');
+        if (closeButton) {
+            closeButton.addEventListener('click', closeNotifications);
+        }
         container.classList.add('show');
         trackQueue.push(['socialproof', 'view']);
 
@@ -138,15 +188,15 @@
         const delayTime = (parseInt(settings.delay_time, 10) || 5) * 1000;
 
         // Hide the notification after displayTime, then wait delayTime to show the next one
-        setTimeout(() => {
+        timer = setTimeout(() => {
             container.classList.remove('show');
-            setTimeout(showNextNotification, delayTime);
+            timer = setTimeout(showNextNotification, delayTime);
         }, displayTime);
 
         currentIndex++;
     }
 
     // Initial delay before showing the first notification
-    setTimeout(showNextNotification, 3000);
+    timer = setTimeout(showNextNotification, 3000);
 
 })();

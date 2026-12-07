@@ -125,6 +125,10 @@ class Storefront
     public function product_message()
     {
         global $product;
+        // The theme's sticky add-to-cart bar prints the form again: show the message only once, on the page
+        if (\WISECAMPAIGN\Compat\WoodMart::in_sticky_add_to_cart()) {
+            return;
+        }
         if (!Settings::is_active() || !Settings::get('showProductMessage') || !$product instanceof \WC_Product) {
             return;
         }

@@ -54,6 +54,11 @@ export function NotificationPopup({ look, item, isMobile }) {
                     )}
                 </div>
             </div>
+            {look.close_button !== '0' && (
+                <button type="button" className="wisecampaign-notification-close" aria-label="Close" tabIndex={-1}>
+                    &times;
+                </button>
+            )}
         </div>
     );
 }

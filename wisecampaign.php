@@ -6,7 +6,7 @@ use WISECAMPAIGN\Classes\SalesNotification;
  * Plugin Name:       wiseCampaign - WooCommerce Conversions Made Easy
  * Plugin URI:        https://wisemattic.com/wisecampaign
  * Description:       Take Your WooCommerce Store to the Next Level with wiseCampaign: Top Bar Banners, StockBar, Doscounts, Direct Checkout, Sales Notifications and More!
- * Version:           2.2.1
+ * Version:           2.3.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Tested up to:      7.1
@@ -26,7 +26,7 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('WISECAMPAIGN_VERSION')) {
-    define('WISECAMPAIGN_VERSION', '2.2.1');
+    define('WISECAMPAIGN_VERSION', '2.3.0');
 }
 
 
@@ -294,6 +294,13 @@ class Wisecampaign
         if (WISECAMPAIGN_HAS_WC && Modules::is_enabled('wisevideo')) {
             \WISECAMPAIGN\Features\WiseVideoCommerce::getInstance();
         }
+
+        // Theme fixes; after_setup_theme so a theme previewed in the Customizer counts as the active one
+        add_action('after_setup_theme', function () {
+            if (\WISECAMPAIGN\Compat\WoodMart::is_active()) {
+                \WISECAMPAIGN\Compat\WoodMart::getInstance();
+            }
+        });
     }
 
     private function register_hooks()
