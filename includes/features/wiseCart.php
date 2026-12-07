@@ -895,8 +895,17 @@ class WiseCart
 
     public function render_cart_components()
     {
-        if ($this->get_option('wc_icon_position') === 'hidden')
-            return;
+        // "hidden" hides only the floating button: the drawer still opens after Add to Cart and from
+        // the theme's cart links (wisecart.js), so it is always printed
+        if ($this->get_option('wc_icon_position') !== 'hidden') {
+            $this->render_cart_trigger();
+        }
+        echo '<div id="wisecart-container" class="wisecart-container">' . $this->get_cart_content_html() . '</div>';
+        echo '<div class="wisecart-overlay"></div>';
+    }
+
+    private function render_cart_trigger()
+    {
         $item_count = WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
         $count_visibility_class = $item_count > 0 ? '' : ' wisecart-count-hidden';
         $position_class = 'wisecart-trigger--' . str_replace('_', '-', $this->get_option('wc_icon_position'));
@@ -916,8 +925,6 @@ class WiseCart
             echo $icon_svg;
         }
         echo '<span class="wisecart-trigger-count' . esc_attr($count_visibility_class) . '">' . esc_html($item_count) . '</span></button>';
-        echo '<div id="wisecart-container" class="wisecart-container">' . $this->get_cart_content_html() . '</div>';
-        echo '<div class="wisecart-overlay"></div>';
     }
 
     public function get_cart_content_html()

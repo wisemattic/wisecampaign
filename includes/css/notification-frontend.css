@@ -15,6 +15,7 @@
 
 /* Base Popup Styles */
 #wisecampaign-notification-container .wisecampaign-notification-popup {
+    position: relative;
     display: inline-flex;
     align-items: stretch;
     width: 380px;
@@ -168,6 +169,49 @@
 #wisecampaign-notification-container .wisecampaign-notification-popup .brand-credit {
     font-size: 11px;
     color: #888;
+}
+
+/* Close button (notification-frontend.js): a small badge on the popup's top-right corner, outside the content,
+   so it fits every template, the round template_2 too. */
+#wisecampaign-notification-container .wisecampaign-notification-close {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    color: #475569;
+    font: 400 16px/1 sans-serif;
+    text-transform: none;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+#wisecampaign-notification-container .wisecampaign-notification-close:hover,
+#wisecampaign-notification-container .wisecampaign-notification-close:focus-visible {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+#wisecampaign-notification-container .wisecampaign-notification-popup[data-template="template_6"] .wisecampaign-notification-close {
+    border-color: #334155;
+    background: #1e293b;
+    color: #cbd5e1;
+}
+
+#wisecampaign-notification-container .wisecampaign-notification-popup[data-template="template_6"] .wisecampaign-notification-close:hover {
+    background: #334155;
+    color: #ffffff;
 }
 
 /* --- Positioning --- */

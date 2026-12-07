@@ -1,0 +1,127 @@
+/*
+ * wiseCampaign + WoodMart theme. Loaded only while WoodMart is active (includes/Compat/WoodMart.php).
+ *
+ * WoodMart pins two bars to the bottom of the screen:
+ * - the mobile bottom toolbar (body.sticky-toolbar-on, 55px high, 1024px wide and narrower)
+ * - the sticky add-to-cart bar on product pages (.wd-sticky-btn, var(--wd-sticky-btn-height) high), shown after
+ *   the shopper scrolls past Add to Cart (.wd-sticky-btn-shown). Desktop: body.wd-sticky-btn-on;
+ *   phones (768px and narrower): body.wd-sticky-btn-on-mb. It sits on top of the toolbar when both show.
+ * --wisecampaign-wd-bars is the height they take up; the floating wiseCart button and the Sales Notification
+ * popup stay above it, and WoodMart's scroll-to-top button stays above the wiseCart button.
+ */
+body {
+    --wisecampaign-wd-bars: 0px;
+}
+
+@media (max-width: 1024px) {
+    body.sticky-toolbar-on {
+        --wisecampaign-wd-bars: 55px;
+    }
+}
+
+@media (min-width: 769px) {
+    body.wd-sticky-btn-on:has(.wd-sticky-btn.wd-sticky-btn-shown) {
+        --wisecampaign-wd-bars: var(--wd-sticky-btn-height, 95px);
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+    body.sticky-toolbar-on.wd-sticky-btn-on:has(.wd-sticky-btn.wd-sticky-btn-shown) {
+        --wisecampaign-wd-bars: calc(55px + var(--wd-sticky-btn-height, 95px));
+    }
+}
+
+@media (max-width: 768.98px) {
+    body.wd-sticky-btn-on-mb:has(.wd-sticky-btn.wd-sticky-btn-shown) {
+        --wisecampaign-wd-bars: var(--wd-sticky-btn-height, 42px);
+    }
+
+    body.sticky-toolbar-on.wd-sticky-btn-on-mb:has(.wd-sticky-btn.wd-sticky-btn-shown) {
+        --wisecampaign-wd-bars: calc(55px + var(--wd-sticky-btn-height, 42px));
+    }
+}
+
+/* Floating wiseCart button: 25px from the bottom (wisecart.css), or 15px above the bars */
+body .wisecart-trigger:is(.wisecart-trigger--bottom-right, .wisecart-trigger--bottom-left) {
+    bottom: max(25px, calc(var(--wisecampaign-wd-bars) + 15px));
+}
+
+/* Sales Notification popup: 45px from the bottom (notification-frontend.css), or 15px above the bars */
+body #wisecampaign-notification-container:is(.position-bottom-left, .position-bottom-right) {
+    bottom: max(45px, calc(var(--wisecampaign-wd-bars) + 15px));
+}
+
+/* WoodMart's scroll-to-top button shares the wiseCart button's corner: it moves above it (64px button + 12px gap) */
+body:not(.rtl):has(.wisecart-trigger--bottom-right) .scrollToTop.scrollToTop,
+body.rtl:has(.wisecart-trigger--bottom-left) .scrollToTop.scrollToTop {
+    bottom: calc(max(25px, calc(var(--wisecampaign-wd-bars) + 15px)) + 64px + 12px);
+}
+
+/*
+ * wiseBanner bar: its z-index (99990, or 99999 when sticky) put it on top of WoodMart's menus. 392 keeps it
+ * above the header (390, sticky clone 391) and below the sticky side navigation (393), the overlays
+ * (392 and 400, printed later in the page) and the off-canvas menus and side panels (500).
+ * The exit-intent popup (.inset-0, z-index 100000) keeps its own z-index.
+ */
+body #wise-banner-v2-app > :is(.z-\[99990\], .z-\[99999\]):not(.inset-0) {
+    z-index: 392;
+}
+
+/* Same layer for the floating wiseCart button (99997) and the Sales Notification popup (9999): they stay above
+   the page but go under WoodMart's open menus, side panels and popups. The wiseCart drawer keeps its own. */
+body .wisecart-trigger,
+body #wisecampaign-notification-container {
+    z-index: 392;
+}
+
+/* The sticky side navigation takes the first var(--wd-sticky-nav-w) of the screen: WoodMart moves the page
+   (body margin) and its own fixed bars over by that much, so the sticky (fixed) banner moves too */
+body.wd-sticky-nav-enabled:not(.rtl) #wise-banner-v2-app > .fixed.left-0:not(.inset-0) {
+    left: var(--wd-sticky-nav-w);
+}
+
+body.wd-sticky-nav-enabled.rtl #wise-banner-v2-app > .fixed.right-0:not(.inset-0) {
+    right: var(--wd-sticky-nav-w);
+}
+
+/* Left-side popups and the wiseCart button keep their usual gap (notification-frontend.css, wisecart.css) from the
+   sticky side navigation instead of the screen edge: it sits on top of them now (z-index 393) */
+@media (min-width: 1025px) {
+    body.wd-sticky-nav-enabled:not(.rtl) #wisecampaign-notification-container.position-bottom-left {
+        left: calc(var(--wd-sticky-nav-w, 0px) + 40px);
+    }
+
+    body.wd-sticky-nav-enabled:not(.rtl) #wisecampaign-notification-container.position-top-left {
+        left: calc(var(--wd-sticky-nav-w, 0px) + 20px);
+    }
+
+    body.wd-sticky-nav-enabled:not(.rtl) .wisecart-trigger:is(.wisecart-trigger--bottom-left, .wisecart-trigger--middle-left, .wisecart-trigger--top-left) {
+        left: calc(var(--wd-sticky-nav-w, 0px) + 25px);
+    }
+}
+
+/*
+ * Buy Now (Direct Checkout) inside the sticky add-to-cart bar: next to Add to Cart instead of on a new,
+ * full-width line, which the fixed-height bar cut off. Overrides the "below" and "side by side" layouts of
+ * direct-checkout.css (body.single-product form.cart .wc-pos-*).
+ */
+.wd-sticky-btn form.cart .wisecampaign-buy-now-button.wisecampaign-buy-now-button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+}
+
+/* Phones: the bar is one full-width button. Buy Now shows there only when it replaces Add to Cart. */
+@media (max-width: 768.98px) {
+    .wd-sticky-btn form.cart .wisecampaign-buy-now-button.wisecampaign-buy-now-button:not(.wc-pos-replace) {
+        display: none !important;
+    }
+
+    .wd-sticky-btn form.cart .wisecampaign-buy-now-button.wisecampaign-buy-now-button.wc-pos-replace {
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        height: var(--wd-sticky-btn-height);
+        border-radius: 0 !important;
+    }
+}

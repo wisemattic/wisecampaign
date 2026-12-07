@@ -267,6 +267,8 @@ class SalesNotification
             'loop'                      => $bool('loop'),
             'display_time'              => $int('display_time', 1, 300),
             'delay_time'                => $int('delay_time', 1, 300),
+            'close_button'              => $bool('close_button'),
+            'close_hide_hours'          => $int('close_hide_hours', 0, 720),
         ];
 
         $settings['virtual_products_mode'] = $this->get_products_mode($settings);
@@ -471,6 +473,8 @@ class SalesNotification
         wp_add_inline_style('wisecampaign-notification-frontend-css', "#wisecampaign-notification-container { $position_css }");
 
         wp_enqueue_script('wisecampaign-notification-frontend-js', WISECAMPAIGN_DIR_URL . 'includes/js/notification-frontend.js', [], WISECAMPAIGN_VERSION, true);
+        // Settings saved before the close button existed do not have its keys yet
+        $settings = (array) $settings + array_intersect_key($this->get_default_settings(), array_flip(['close_button', 'close_hide_hours']));
         wp_localize_script('wisecampaign-notification-frontend-js', 'wiseCampaignFrontend', [
             'settings' => $settings,
             'notifications' => $notifications
@@ -740,7 +744,10 @@ class SalesNotification
             'specific_pages' => [],
             'loop' => '1',
             'display_time' => 5,
-            'delay_time' => 5
+            'delay_time' => 5,
+            // A close button on each popup; after closing, the shopper sees none for this many hours (0: that page only)
+            'close_button' => '1',
+            'close_hide_hours' => 24
         ];
     }
 
