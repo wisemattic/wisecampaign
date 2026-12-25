@@ -135,7 +135,7 @@ export const TextArea = ({ id, value, onChange, rows = 3, placeholder }) => (
     />
 );
 
-export const OptionCard = ({ selected, locked = false, disabled = false, onClick, children, className = '' }) => (
+export const OptionCard = ({ selected, disabled = false, onClick, children, className = '' }) => (
     <button
         type="button"
         onClick={onClick}
@@ -146,7 +146,7 @@ export const OptionCard = ({ selected, locked = false, disabled = false, onClick
                 ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed'
                 : selected
                     ? 'border-blue-600 bg-blue-50/50 text-blue-600 shadow-sm font-black cursor-pointer'
-                    : `border-slate-200 bg-white text-slate-600 cursor-pointer ${locked ? 'hover:border-amber-300' : 'hover:border-slate-300'}`
+                    : 'border-slate-200 bg-white text-slate-600 cursor-pointer hover:border-slate-300'
         } ${className}`}
     >
         {children}
@@ -213,12 +213,8 @@ export const TextInput = ({ id, value, onChange, placeholder, disabled = false, 
     />
 );
 
-export const ProBadge = ({ className = '' }) => (
-    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-700 ${className}`}>Pro</span>
-);
-
-// A card of settings; with locked, its fields are dimmed and a click leads to the upgrade page.
-export const Card = ({ title, desc, icon, aside, locked = false, upgradeUrl, children }) => (
+// A card of settings
+export const Card = ({ title, desc, icon, aside, children }) => (
     <section className="relative rounded-xl border border-solid border-slate-200 bg-white p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
@@ -226,25 +222,13 @@ export const Card = ({ title, desc, icon, aside, locked = false, upgradeUrl, chi
                 <div className="min-w-0">
                     <h3 className="m-0 flex items-center gap-1.5 text-sm font-black text-[#0F172A] tracking-tight">
                         {title}
-                        {locked && <ProBadge />}
                     </h3>
                     {desc && <p className="m-0 mt-0.5 text-[11px] text-slate-500 font-medium leading-relaxed">{desc}</p>}
                 </div>
             </div>
             {aside}
         </div>
-        <div className={locked ? 'opacity-50 pointer-events-none select-none' : ''}>{children}</div>
-        {locked && (
-            <a
-                href={upgradeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="absolute inset-0 rounded-xl no-underline flex items-end justify-end p-3"
-                aria-label={`Unlock ${title} with Pro`}
-            >
-                <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-black shadow-sm">Unlock with Pro</span>
-            </a>
-        )}
+        <div>{children}</div>
     </section>
 );
 

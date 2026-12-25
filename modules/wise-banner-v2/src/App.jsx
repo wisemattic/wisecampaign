@@ -29,34 +29,21 @@ import {
     Link as LinkIcon,
     Power,
     Crown,
-    Sparkles,
     Check,
-    Lock,
     BarChart3,
     PanelTop,
     MousePointerClick
 } from 'lucide-react';
-import SeasonalBanner from './templates/seasonal/SeasonalBanner';
-import { SEASONAL_PACKS } from './templates/seasonal/packs';
-import { HalloweenSwatch } from './templates/halloween/HalloweenArt';
 import { POPUP_DEFAULTS, getPopupTemplateOverrides } from './templates/popupTemplates';
 import ScaledPreview from './components/ScaledPreview';
 import AnalyticsDashboard from './components/analytics/AnalyticsDashboard';
 import PopupShell from './components/popup/PopupShell';
 import PopupContent, { getPopupWidth } from './components/popup/PopupContent';
 import StorefrontPopup from './components/popup/StorefrontPopup';
-import {
-    getTimeLeft,
-    getUpcomingHalloween,
-    getUpcomingBlackFriday,
-    getUpcomingNewYear,
-    getUpcomingChristmas,
-    getUpcomingValentines,
-    getUpcomingEid,
-    getToday
-} from './utils/countdown';
-import { copyText } from './utils/clipboard';
+import { getTimeLeft } from './utils/countdown';
+import { copyText } from './utils/copyText';
 import { createTracker } from './utils/analytics';
+import { useExtension } from '../../shared/extensions.js';
 
 const DEFAULT_CONFIG = {
     id: 'holiday-gradient',
@@ -120,7 +107,6 @@ const DEFAULT_CONFIG = {
     showClose: false,
     position: 'top',
     isSticky: false,
-    hideBranding: false,
     // Off until the store owner switches it on
     isActive: false
 };
@@ -136,6 +122,7 @@ const LAYOUT_STYLE_KEYS = [
     'badgeBgColor', 'badgeTextColor', 'scene', 'hwScene', 'showClose'
 ];
 
+// The seasonal categories hold the templates wiseCampaign Pro adds; the gallery lists only categories with templates.
 const TEMPLATE_CATEGORIES = [
     { id: 'all', label: 'All Templates' },
     { id: 'basic', label: 'Basic' },
@@ -147,109 +134,6 @@ const TEMPLATE_CATEGORIES = [
     { id: 'valentine', label: "Valentine's", icon: '💘' },
     { id: 'eid', label: 'Eid', icon: '🌙' }
 ];
-
-const NEW_YEAR = getUpcomingNewYear();
-
-// Shared settings for every seasonal (pack-based) template.
-const SEASONAL_BASE = {
-    bgType: 'gradient',
-    headlineSize: '34px',
-    subHeadlineSize: '22px',
-    showSubHeadline: true,
-    showTimer: true,
-    endTime: '23:59',
-    enableRecursion: false,
-    timerLabel: '',
-    daysLabel: 'Days',
-    hoursLabel: 'Hours',
-    minutesLabel: 'Mins',
-    secondsLabel: 'Secs',
-    showCTA: true,
-    ctaRadius: '40px',
-    ctaAnimation: 'glow',
-    showBogoBadge: true,
-    badgeType: 'text',
-    showClose: true
-};
-
-const HALLOWEEN_BASE = {
-    ...SEASONAL_BASE,
-    layout: 'halloween',
-    endDate: getUpcomingHalloween(),
-    badgeBgColor: '#B97A3E',
-    badgeTextColor: '#FFF4D6'
-};
-
-const BLACK_FRIDAY_BASE = {
-    ...SEASONAL_BASE,
-    layout: 'blackfriday',
-    endDate: getUpcomingBlackFriday(),
-    headlineSize: '38px',
-    subHeadlineSize: '20px',
-    daysLabel: 'Days',
-    hoursLabel: 'Hrs',
-    minutesLabel: 'Min',
-    secondsLabel: 'Sec',
-    ctaAnimation: 'shimmer'
-};
-
-const NEW_YEAR_BASE = {
-    ...SEASONAL_BASE,
-    layout: 'newyear',
-    endDate: NEW_YEAR.endDate,
-    headlineSize: '32px',
-    subHeadlineSize: '20px'
-};
-
-const CHRISTMAS_BASE = {
-    ...SEASONAL_BASE,
-    layout: 'christmas',
-    endDate: getUpcomingChristmas(),
-    daysLabel: 'Days',
-    hoursLabel: 'Hrs',
-    minutesLabel: 'Min',
-    secondsLabel: 'Sec'
-};
-
-const VALENTINE_BASE = {
-    ...SEASONAL_BASE,
-    layout: 'valentine',
-    endDate: getUpcomingValentines(),
-    headlineSize: '32px',
-    subHeadlineSize: '20px'
-};
-
-const EID_BASE = {
-    ...SEASONAL_BASE,
-    layout: 'eid',
-    endDate: getUpcomingEid(),
-    headlineSize: '32px',
-    subHeadlineSize: '20px'
-};
-
-// Evergreen: counts down to midnight and starts again every day.
-const FLASH_SALE_BASE = {
-    ...SEASONAL_BASE,
-    layout: 'flashsale',
-    endDate: getToday(),
-    endTime: '23:59',
-    enableRecursion: true,
-    recurrenceAmount: 24,
-    recurrenceUnit: 'hours',
-    headlineSize: '38px',
-    subHeadlineSize: '20px',
-    daysLabel: 'Days',
-    hoursLabel: 'Hrs',
-    minutesLabel: 'Min',
-    secondsLabel: 'Sec',
-    ctaAnimation: 'shimmer'
-};
-
-const EmojiSwatch = ({ background, emoji }) => (
-    <div className="w-full h-full rounded-lg flex items-center justify-center text-base leading-none" style={{ background }}>
-        {emoji}
-    </div>
-);
 
 const TEMPLATES = [
     {
@@ -362,614 +246,6 @@ const TEMPLATES = [
                 <div className="w-10 h-3 bg-yellow-400 rounded-sm ml-2"></div>
             </div>
         )
-    },
-    {
-        id: 'flashsale-lightning',
-        name: 'Lightning Deal',
-        style: 'Flash Sale',
-        category: 'flashsale',
-        isPro: true,
-        description: 'Black and electric yellow with a crackling lightning bolt and racing speed lines.',
-        config: {
-            ...FLASH_SALE_BASE,
-            scene: 'lightning',
-            bgGradient: 'linear-gradient(90deg, #0A0A0A 0%, #18181B 55%, #27272A 100%)',
-            subHeadline: 'Flash Sale ⚡',
-            subHeadlineColor: '#FDE68A',
-            headline: 'Lightning Deals',
-            headlineHighlight: 'Today Only',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FACC15',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'UP TO',
-            bogoText: '60% OFF',
-            badgeBgColor: '#FACC15',
-            badgeTextColor: '#0A0A0A',
-            ctaText: 'Grab It Now',
-            ctaBg: '#FACC15',
-            ctaTextColor: '#0A0A0A',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #0A0A0A 0%, #3F3F46 100%)" emoji="⚡" />
-    },
-    {
-        id: 'flashsale-rocket',
-        name: 'Rocket Launch',
-        style: 'Flash Sale',
-        category: 'flashsale',
-        isPro: true,
-        description: 'Indigo night sky with a rocket blasting off, smoke trail and a starburst price sticker.',
-        config: {
-            ...FLASH_SALE_BASE,
-            scene: 'rocket',
-            bgGradient: 'linear-gradient(90deg, #1E1B4B 0%, #312E81 50%, #4338CA 100%)',
-            subHeadline: 'Prices Are Blasting Off 🚀',
-            subHeadlineColor: '#C7D2FE',
-            headline: 'Flash Sale',
-            headlineHighlight: 'Up to 50% Off',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FDE047',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'SAVE',
-            bogoText: '50% OFF',
-            badgeBgColor: '#F43F5E',
-            badgeTextColor: '#FFFFFF',
-            ctaText: 'Shop the Sale',
-            ctaBg: '#F43F5E',
-            ctaTextColor: '#FFFFFF',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%)" emoji="🚀" />
-    },
-    {
-        id: 'flashsale-stopwatch',
-        name: 'Beat the Clock',
-        style: 'Flash Sale',
-        category: 'flashsale',
-        isPro: true,
-        description: 'Hot orange urgency with a ticking stopwatch and a flickering hot-deal flame.',
-        config: {
-            ...FLASH_SALE_BASE,
-            scene: 'stopwatch',
-            bgGradient: 'linear-gradient(90deg, #7C2D12 0%, #C2410C 50%, #EA580C 100%)',
-            subHeadline: "Hurry, Time's Running Out ⏱️",
-            subHeadlineColor: '#FED7AA',
-            headline: 'Beat the Clock',
-            headlineHighlight: 'Save Big',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FEF08A',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'FLAT',
-            bogoText: '40% OFF',
-            badgeBgColor: '#1C1917',
-            badgeTextColor: '#FDE047',
-            ctaText: 'Shop Before It Ends',
-            ctaBg: '#1C1917',
-            ctaTextColor: '#FFFFFF',
-            ctaAnimation: 'pulse',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #7C2D12 0%, #EA580C 100%)" emoji="⏱️" />
-    },
-    {
-        id: 'halloween-haunted-night',
-        name: 'Haunted Night',
-        style: 'Halloween',
-        category: 'halloween',
-        isPro: true,
-        description: 'Moonlit castle, flying bats, a witch-hat pumpkin and a swinging wooden offer sign.',
-        config: {
-            ...HALLOWEEN_BASE,
-            scene: 'castle',
-            bgGradient: 'linear-gradient(90deg, #2A1468 0%, #4321A8 36%, #5230C6 68%, #4C29B8 100%)',
-            subHeadline: 'Halloween Sale is Live 🎃',
-            subHeadlineColor: '#D8CCFF',
-            headline: 'Spooky Savings on',
-            headlineHighlight: 'All Products',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FFD43B',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'FLAT',
-            bogoText: '35% OFF',
-            ctaText: 'Grab the Deal',
-            ctaBg: '#FF8A1F',
-            ctaTextColor: '#FFFFFF',
-            bgEffect: 'none'
-        },
-        icon: <HalloweenSwatch background="linear-gradient(135deg, #2A1468 0%, #5230C6 100%)" />
-    },
-    {
-        id: 'halloween-pumpkin-patch',
-        name: 'Pumpkin Patch',
-        style: 'Halloween',
-        category: 'halloween',
-        isPro: true,
-        description: 'Dark graveyard under a harvest moon with rising embers and a fiery orange call to action.',
-        config: {
-            ...HALLOWEEN_BASE,
-            scene: 'graveyard',
-            bgGradient: 'linear-gradient(90deg, #0E0806 0%, #231009 42%, #3A1708 100%)',
-            subHeadline: 'Trick or Treat Sale 🍬',
-            subHeadlineColor: '#FDBA74',
-            headline: 'Wickedly Good Deals on',
-            headlineHighlight: 'Everything',
-            headlineColor: '#FFF7ED',
-            highlightColor: '#FF9F1C',
-            timerTextColor: '#FFF7ED',
-            badgeTopText: 'UP TO',
-            bogoText: '40% OFF',
-            ctaText: 'Shop the Sale',
-            ctaBg: '#FF6B00',
-            ctaTextColor: '#FFFFFF',
-            bgEffect: 'embers',
-            bgEffectOpacity: 55
-        },
-        icon: <HalloweenSwatch background="linear-gradient(135deg, #0E0806 0%, #3A1708 100%)" />
-    },
-    {
-        id: 'halloween-witching-hour',
-        name: 'Witching Hour',
-        style: 'Halloween',
-        category: 'halloween',
-        isPro: true,
-        description: 'Spider webs, a bubbling cauldron and toxic-green highlights for a bewitching sale.',
-        config: {
-            ...HALLOWEEN_BASE,
-            scene: 'web',
-            bgGradient: 'linear-gradient(90deg, #03140F 0%, #0A2A22 45%, #0F3A2E 100%)',
-            subHeadline: 'The Witching Hour Has Begun 🕸️',
-            subHeadlineColor: '#BBF7D0',
-            headline: 'Bewitching Deals on',
-            headlineHighlight: 'All Products',
-            headlineColor: '#F0FDF4',
-            highlightColor: '#A3E635',
-            timerTextColor: '#F0FDF4',
-            badgeTopText: 'SAVE',
-            bogoText: '30% OFF',
-            ctaText: 'Claim Offer',
-            ctaBg: '#A3E635',
-            ctaTextColor: '#0A1F14',
-            bgEffect: 'none'
-        },
-        icon: <HalloweenSwatch background="linear-gradient(135deg, #03140F 0%, #0F3A2E 100%)" />
-    },
-    {
-        id: 'blackfriday-gold-rush',
-        name: 'Gold Rush',
-        style: 'Black Friday',
-        category: 'blackfriday',
-        isPro: true,
-        description: 'Black and gold luxury look with shopping bags, a light sweep and a swinging price tag.',
-        config: {
-            ...BLACK_FRIDAY_BASE,
-            scene: 'bags',
-            bgGradient: 'linear-gradient(90deg, #050505 0%, #111111 50%, #1C1606 100%)',
-            subHeadline: 'Our Biggest Sale of the Year',
-            subHeadlineColor: '#D4D4D4',
-            headline: 'Black Friday',
-            headlineHighlight: 'Mega Sale',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FACC15',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'UP TO',
-            bogoText: '70% OFF',
-            badgeBgColor: '#FACC15',
-            badgeTextColor: '#0A0A0A',
-            ctaText: 'Shop Now',
-            ctaBg: '#FACC15',
-            ctaTextColor: '#0A0A0A',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #050505 0%, #3A2F0B 100%)" emoji="🛍️" />
-    },
-    {
-        id: 'blackfriday-red-alert',
-        name: 'Red Alert',
-        style: 'Black Friday',
-        category: 'blackfriday',
-        isPro: true,
-        description: 'Loud red doorbuster banner with a shouting megaphone and spinning light rays.',
-        config: {
-            ...BLACK_FRIDAY_BASE,
-            scene: 'burst',
-            bgGradient: 'linear-gradient(90deg, #7F0A0A 0%, #B91C1C 50%, #DC2626 100%)',
-            subHeadline: 'Doorbuster Deals 🔥',
-            subHeadlineColor: '#FECACA',
-            headline: 'Black Friday',
-            headlineHighlight: 'Starts Now',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FDE047',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'SAVE',
-            bogoText: '50% OFF',
-            badgeBgColor: '#0A0A0A',
-            badgeTextColor: '#FFFFFF',
-            ctaText: 'Grab the Deal',
-            ctaBg: '#0A0A0A',
-            ctaTextColor: '#FFFFFF',
-            ctaAnimation: 'pulse',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #7F0A0A 0%, #DC2626 100%)" emoji="📣" />
-    },
-    {
-        id: 'blackfriday-cyber-neon',
-        name: 'Cyber Monday',
-        style: 'Black Friday',
-        category: 'blackfriday',
-        isPro: true,
-        description: 'Neon cyber look with a glowing grid, lightning bolt and a neon price tag.',
-        config: {
-            ...BLACK_FRIDAY_BASE,
-            scene: 'neon',
-            endDate: getUpcomingBlackFriday(3),
-            bgGradient: 'linear-gradient(90deg, #05051A 0%, #0B0B2E 50%, #170A36 100%)',
-            subHeadline: 'Cyber Monday Exclusive 💻',
-            subHeadlineColor: '#A5B4FC',
-            headline: 'Cyber Week',
-            headlineHighlight: 'Deals',
-            headlineColor: '#F5F3FF',
-            highlightColor: '#22D3EE',
-            timerTextColor: '#E0F2FE',
-            badgeTopText: 'FLASH',
-            bogoText: '60% OFF',
-            badgeBgColor: '#0B0B2E',
-            badgeTextColor: '#F0ABFC',
-            ctaText: 'Shop Cyber Deals',
-            ctaBg: '#22D3EE',
-            ctaTextColor: '#05051A',
-            ctaAnimation: 'glow',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #05051A 0%, #3B0764 100%)" emoji="⚡" />
-    },
-    {
-        id: 'christmas-snowy-village',
-        name: 'Snowy Village',
-        style: 'Christmas',
-        category: 'christmas',
-        isPro: true,
-        description: 'A snowy night village with glowing windows, falling snow and twinkling string lights.',
-        config: {
-            ...CHRISTMAS_BASE,
-            scene: 'village',
-            bgGradient: 'linear-gradient(90deg, #0B1E3F 0%, #12305E 50%, #1B3F73 100%)',
-            subHeadline: 'The Christmas Sale is Here 🎄',
-            subHeadlineColor: '#BFDBFE',
-            headline: 'Merry Deals on',
-            headlineHighlight: 'Everything',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FDE68A',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'UP TO',
-            bogoText: '50% OFF',
-            badgeBgColor: '#DC2626',
-            badgeTextColor: '#FFFFFF',
-            ctaText: 'Shop Gifts',
-            ctaBg: '#DC2626',
-            ctaTextColor: '#FFFFFF',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #0B1E3F 0%, #1B3F73 100%)" emoji="🏘️" />
-    },
-    {
-        id: 'christmas-cozy-tree',
-        name: 'Cozy Christmas',
-        style: 'Christmas',
-        category: 'christmas',
-        isPro: true,
-        description: 'Festive red with a decorated tree, wrapped gifts and a swinging bauble price tag.',
-        config: {
-            ...CHRISTMAS_BASE,
-            scene: 'tree',
-            bgGradient: 'linear-gradient(90deg, #7F1D1D 0%, #B91C1C 50%, #991B1B 100%)',
-            subHeadline: 'Ho Ho Ho! 🎅',
-            subHeadlineColor: '#FECACA',
-            headline: 'Holiday Savings',
-            headlineHighlight: 'Under the Tree',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FCD34D',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'SAVE',
-            bogoText: '30% OFF',
-            badgeBgColor: '#15803D',
-            badgeTextColor: '#FFFFFF',
-            ctaText: 'Unwrap the Deals',
-            ctaBg: '#FCD34D',
-            ctaTextColor: '#7F1D1D',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #7F1D1D 0%, #DC2626 100%)" emoji="🎄" />
-    },
-    {
-        id: 'christmas-santa-sleigh',
-        name: "Santa's Sleigh",
-        style: 'Christmas',
-        category: 'christmas',
-        isPro: true,
-        description: "Santa's sleigh and reindeer crossing a full moon over a snowy pine forest.",
-        config: {
-            ...CHRISTMAS_BASE,
-            scene: 'sleigh',
-            bgGradient: 'linear-gradient(90deg, #052E2B 0%, #064E3B 50%, #065F46 100%)',
-            subHeadline: "Santa's on His Way 🦌",
-            subHeadlineColor: '#A7F3D0',
-            headline: 'Sleigh the Season',
-            headlineHighlight: 'With Big Savings',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#F5C542',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'FLAT',
-            bogoText: '40% OFF',
-            badgeBgColor: '#F5C542',
-            badgeTextColor: '#3B2A05',
-            ctaText: 'Shop Now',
-            ctaBg: '#DC2626',
-            ctaTextColor: '#FFFFFF',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #052E2B 0%, #065F46 100%)" emoji="🛷" />
-    },
-    {
-        id: 'newyear-midnight-fireworks',
-        name: 'Midnight Fireworks',
-        style: 'New Year',
-        category: 'newyear',
-        isPro: true,
-        description: 'City skyline at midnight with fireworks bursting, gold accents and a rosette seal.',
-        config: {
-            ...NEW_YEAR_BASE,
-            scene: 'fireworks',
-            bgGradient: 'linear-gradient(90deg, #070B24 0%, #121A4A 50%, #1E1457 100%)',
-            subHeadline: `Happy New Year ${NEW_YEAR.year} ✨`,
-            subHeadlineColor: '#C7D2FE',
-            headline: 'New Year,',
-            headlineHighlight: 'New Deals',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#F5C542',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'SAVE',
-            bogoText: '40% OFF',
-            badgeBgColor: '#F5C542',
-            badgeTextColor: '#3B2A05',
-            ctaText: 'Shop the Sale',
-            ctaBg: '#F5C542',
-            ctaTextColor: '#1A1405',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #070B24 0%, #1E1457 100%)" emoji="🎆" />
-    },
-    {
-        id: 'newyear-golden-countdown',
-        name: 'Golden Countdown',
-        style: 'New Year',
-        category: 'newyear',
-        isPro: true,
-        description: 'Black and gold midnight clock with falling gold confetti for an elegant countdown.',
-        config: {
-            ...NEW_YEAR_BASE,
-            scene: 'clock',
-            bgGradient: 'linear-gradient(90deg, #0A0A0A 0%, #1A1608 55%, #2A2109 100%)',
-            subHeadline: 'The Countdown Is On ⏳',
-            subHeadlineColor: '#E7D7A5',
-            headline: 'Countdown to',
-            headlineHighlight: String(NEW_YEAR.year),
-            headlineColor: '#FFFFFF',
-            highlightColor: '#E9C46A',
-            timerTextColor: '#F5E6B8',
-            badgeTopText: 'FLAT',
-            bogoText: '30% OFF',
-            badgeBgColor: '#E9C46A',
-            badgeTextColor: '#2A1F05',
-            ctaText: 'Celebrate & Save',
-            ctaBg: '#E9C46A',
-            ctaTextColor: '#1A1405',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #0A0A0A 0%, #2A2109 100%)" emoji="🕛" />
-    },
-    {
-        id: 'newyear-champagne-toast',
-        name: 'Champagne Toast',
-        style: 'New Year',
-        category: 'newyear',
-        isPro: true,
-        description: 'Warm burgundy and champagne tones with a popping bottle, clinking flutes and bubbles.',
-        config: {
-            ...NEW_YEAR_BASE,
-            scene: 'champagne',
-            bgGradient: 'linear-gradient(90deg, #2B0F1C 0%, #4A1730 50%, #5E1F3A 100%)',
-            subHeadline: 'Cheers to the New Year 🥂',
-            subHeadlineColor: '#FBCFE8',
-            headline: 'Pop the Bubbly,',
-            headlineHighlight: 'Save Big',
-            headlineColor: '#FFF7ED',
-            highlightColor: '#F7D9A8',
-            timerTextColor: '#FFF7ED',
-            badgeTopText: 'UP TO',
-            bogoText: '50% OFF',
-            badgeBgColor: '#F7D9A8',
-            badgeTextColor: '#5A1A33',
-            ctaText: 'Toast to Savings',
-            ctaBg: '#F7D9A8',
-            ctaTextColor: '#4A1730',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #2B0F1C 0%, #5E1F3A 100%)" emoji="🥂" />
-    },
-    {
-        id: 'valentine-heart-balloons',
-        name: 'Heart Balloons',
-        style: "Valentine's",
-        category: 'valentine',
-        isPro: true,
-        description: 'Hot pink with floating heart balloons, rising hearts and a beating heart badge.',
-        config: {
-            ...VALENTINE_BASE,
-            scene: 'balloons',
-            bgGradient: 'linear-gradient(90deg, #831843 0%, #BE185D 50%, #DB2777 100%)',
-            subHeadline: "Valentine's Day Sale 💘",
-            subHeadlineColor: '#FBCFE8',
-            headline: 'Fall in Love with',
-            headlineHighlight: 'Our Deals',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FDE68A',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'SAVE',
-            bogoText: '25% OFF',
-            badgeBgColor: '#FFFFFF',
-            badgeTextColor: '#BE185D',
-            ctaText: 'Shop Gifts',
-            ctaBg: '#FFFFFF',
-            ctaTextColor: '#BE185D',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #831843 0%, #DB2777 100%)" emoji="🎈" />
-    },
-    {
-        id: 'valentine-love-letter',
-        name: 'Love Letter',
-        style: "Valentine's",
-        category: 'valentine',
-        isPro: true,
-        description: 'Deep wine tones with an opened love letter, a wax heart seal and drifting hearts.',
-        config: {
-            ...VALENTINE_BASE,
-            scene: 'letter',
-            bgGradient: 'linear-gradient(90deg, #3B0A1E 0%, #5B1030 50%, #7A1538 100%)',
-            subHeadline: 'Sealed with Love 💌',
-            subHeadlineColor: '#FBCFE8',
-            headline: 'Sweet Deals for',
-            headlineHighlight: 'Your Sweetheart',
-            headlineColor: '#FFF1F2',
-            highlightColor: '#F9A8D4',
-            timerTextColor: '#FFF1F2',
-            badgeTopText: 'UP TO',
-            bogoText: '40% OFF',
-            badgeBgColor: '#F43F5E',
-            badgeTextColor: '#FFFFFF',
-            ctaText: 'Find the Perfect Gift',
-            ctaBg: '#F43F5E',
-            ctaTextColor: '#FFFFFF',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #3B0A1E 0%, #7A1538 100%)" emoji="💌" />
-    },
-    {
-        id: 'valentine-rose-garden',
-        name: 'Rose Garden',
-        style: "Valentine's",
-        category: 'valentine',
-        isPro: true,
-        description: 'A soft blush design with a bouquet of red roses for an elegant, light look.',
-        config: {
-            ...VALENTINE_BASE,
-            scene: 'roses',
-            bgGradient: 'linear-gradient(90deg, #FFF1F2 0%, #FFE4E6 50%, #FECDD3 100%)',
-            subHeadline: 'Love Is in the Air 🌹',
-            subHeadlineColor: '#BE123C',
-            headline: 'Romantic Deals on',
-            headlineHighlight: 'Every Gift',
-            headlineColor: '#881337',
-            highlightColor: '#E11D48',
-            timerTextColor: '#881337',
-            badgeTopText: 'FLAT',
-            bogoText: '30% OFF',
-            badgeBgColor: '#BE123C',
-            badgeTextColor: '#FFFFFF',
-            ctaText: 'Shop Romance',
-            ctaBg: '#BE123C',
-            ctaTextColor: '#FFFFFF',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #FFE4E6 0%, #FDA4AF 100%)" emoji="🌹" />
-    },
-    {
-        id: 'eid-mosque-skyline',
-        name: 'Mosque Skyline',
-        style: 'Eid',
-        category: 'eid',
-        isPro: true,
-        description: 'Night blue with a mosque skyline, a golden crescent and softly swaying lanterns.',
-        config: {
-            ...EID_BASE,
-            scene: 'mosque',
-            bgGradient: 'linear-gradient(90deg, #0A1F3D 0%, #0F2F57 50%, #143B6B 100%)',
-            subHeadline: 'Eid Mubarak 🌙',
-            subHeadlineColor: '#C7D7F0',
-            headline: 'Celebrate Eid with',
-            headlineHighlight: 'Special Savings',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#F5C542',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'UP TO',
-            bogoText: '40% OFF',
-            badgeBgColor: '#E9C46A',
-            badgeTextColor: '#0A1F3D',
-            ctaText: 'Shop the Eid Sale',
-            ctaBg: '#E9C46A',
-            ctaTextColor: '#0A1F3D',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #0A1F3D 0%, #143B6B 100%)" emoji="🕌" />
-    },
-    {
-        id: 'eid-lantern-night',
-        name: 'Lantern Night',
-        style: 'Eid',
-        category: 'eid',
-        isPro: true,
-        description: 'Royal purple with glowing lanterns, a geometric pattern and a gold-framed arch.',
-        config: {
-            ...EID_BASE,
-            scene: 'lanterns',
-            bgGradient: 'linear-gradient(90deg, #1E0B3B 0%, #2E1065 50%, #3B0F7A 100%)',
-            subHeadline: 'The Eid Sale is Live ✨',
-            subHeadlineColor: '#DDD6FE',
-            headline: 'Light Up Your Eid',
-            headlineHighlight: 'With Big Deals',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FBBF24',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'SAVE',
-            bogoText: '30% OFF',
-            badgeBgColor: '#F59E0B',
-            badgeTextColor: '#1E0B3B',
-            ctaText: 'Shop Now',
-            ctaBg: '#F59E0B',
-            ctaTextColor: '#1E0B3B',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #1E0B3B 0%, #3B0F7A 100%)" emoji="🏮" />
-    },
-    {
-        id: 'eid-golden-crescent',
-        name: 'Golden Crescent',
-        style: 'Eid',
-        category: 'eid',
-        isPro: true,
-        description: 'Emerald green with a large golden crescent, desert dunes and a palm silhouette.',
-        config: {
-            ...EID_BASE,
-            scene: 'crescent',
-            bgGradient: 'linear-gradient(90deg, #022C22 0%, #064E3B 50%, #065F46 100%)',
-            subHeadline: 'Blessed Eid Offers 🤲',
-            subHeadlineColor: '#A7F3D0',
-            headline: 'Eid Mubarak,',
-            headlineHighlight: 'Save More',
-            headlineColor: '#FFFFFF',
-            highlightColor: '#FDE68A',
-            timerTextColor: '#FFFFFF',
-            badgeTopText: 'FLAT',
-            bogoText: '25% OFF',
-            badgeBgColor: '#FDE68A',
-            badgeTextColor: '#064E3B',
-            ctaText: 'Celebrate & Save',
-            ctaBg: '#FDE68A',
-            ctaTextColor: '#064E3B',
-            bgEffect: 'none'
-        },
-        icon: <EmojiSwatch background="linear-gradient(135deg, #022C22 0%, #065F46 100%)" emoji="🌙" />
     }
 ];
 
@@ -1048,18 +324,26 @@ function App() {
     const displaySettings = isPopupSlot ? popupDisplay : barDisplay;
     const setDisplaySettings = isPopupSlot ? setPopupDisplay : setBarDisplay;
 
-    // Storefront gets isPro from wiseBannerData; the admin editor starts from the license state the server checked on page load.
-    const [isPro, setIsPro] = useState(Boolean(window.wiseBannerData?.isPro || window.wiseModuleData?.pro?.isLicenseActive));
+    // Designs and options wiseCampaign Pro adds, on the editor and the storefront (modules/shared/extensions.js):
+    // seasonal templates, background effects, button animations, the bottom / sticky bar and specific pages.
+    const ext = useExtension('wise-banner-v2');
+    const templates = React.useMemo(() => [...TEMPLATES, ...(ext.templates || [])], [ext.templates]);
+    const seasonal = ext.seasonal || null;
+    const seasonalPacks = (seasonal && seasonal.packs) || {};
+    const EffectLayer = ext.EffectLayer || null;
+    const ctaAnimations = ext.ctaAnimations || null;
+    const BarFrame = ext.BarFrame || null;
+    const PagesPanel = ext.PagesPanel || null;
+    // An add-on's credit link on the designs, and its setting
+    const Credit = ext.Credit || null;
+    const BrandingPanel = ext.BrandingPanel || null;
     const [availablePages, setAvailablePages] = useState([]);
 
     const [isSaving, setIsSaving] = useState(false);
     const loadedSlotsRef = React.useRef({ bar: false, popup: false });
     const [isLoading, setIsLoading] = useState(true);
     const [showStatusConfirm, setShowStatusConfirm] = useState(false);
-    const [showProModal, setShowProModal] = useState(false);
-    const [proModalReason, setProModalReason] = useState('');
     const [globalToast, setGlobalToast] = useState(null);
-    const bannerContainerRef = React.useRef(null);
 
     const isStorefront = window.wiseBannerData?.isStorefront || false;
     // The server sends only the designs that should appear on this page.
@@ -1129,9 +413,6 @@ function App() {
             if (window.wiseBannerData?.config) {
                 setBarConfig({ ...DEFAULT_CONFIG, ...window.wiseBannerData.config });
             }
-            if (window.wiseBannerData?.isPro !== undefined) {
-                setIsPro(!!window.wiseBannerData.isPro);
-            }
             setIsLoading(false);
         }
     }, []);
@@ -1146,54 +427,14 @@ function App() {
         }
     }, []);
 
-    // Dynamically adjust webpage body padding & placement to prevent header overflow
+    // Keep the bar's root at the top of <body>. With wiseCampaign Pro, its BarFrame places the bar instead.
     useEffect(() => {
-        if (!isStorefront || !storefrontHasBar || isDismissed) return;
-
-        const isSticky = isPro && config.isSticky;
-        const isBottom = isPro && config.position === 'bottom';
-
-        // Auto move #wise-banner-v2-app to top of body if needed
+        if (!isStorefront || !storefrontHasBar || isDismissed || BarFrame) return;
         const rootElement = document.getElementById('wise-banner-v2-app');
-        if (rootElement) {
-            if (isBottom) {
-                if (rootElement.parentElement !== document.body || document.body.lastChild !== rootElement) {
-                    document.body.appendChild(rootElement);
-                }
-            } else {
-                if (rootElement.parentElement !== document.body || document.body.firstChild !== rootElement) {
-                    document.body.prepend(rootElement);
-                }
-            }
+        if (rootElement && (rootElement.parentElement !== document.body || document.body.firstChild !== rootElement)) {
+            document.body.prepend(rootElement);
         }
-
-        // Some themes (e.g. Blockify) ship `body { padding: 0 !important }`, so the offset needs !important too.
-        const setBodyPadding = (side, value) => {
-            if (value) {
-                document.body.style.setProperty(side, value, 'important');
-            } else {
-                document.body.style.removeProperty(side);
-            }
-        };
-
-        const updateBodyOffset = () => {
-            if (!bannerContainerRef.current) return;
-            const height = bannerContainerRef.current.offsetHeight;
-
-            setBodyPadding('padding-top', isSticky && !isBottom ? `${height}px` : '');
-            setBodyPadding('padding-bottom', isSticky && isBottom ? `${height}px` : '');
-        };
-
-        const timer = setTimeout(updateBodyOffset, 50);
-        window.addEventListener('resize', updateBodyOffset);
-
-        return () => {
-            clearTimeout(timer);
-            window.removeEventListener('resize', updateBodyOffset);
-            setBodyPadding('padding-top', '');
-            setBodyPadding('padding-bottom', '');
-        };
-    }, [isStorefront, isPro, config.isSticky, config.position, config.isActive, isDismissed]);
+    }, [isStorefront, BarFrame, config.isActive, isDismissed]);
 
 
     const fetchSettings = async () => {
@@ -1241,17 +482,11 @@ function App() {
                 setPopupDisplay(prev => ({ ...prev, ...popupSettings }));
             }
 
-            // Fetch License Status
-            const resLicense = await fetch(`${baseUrl}banner-v2/license`, noStore);
-            const licenseData = await resLicense.json();
-            if (licenseData && licenseData.valid) {
-                setIsPro(true);
-                // Fetch Available Pages if Pro
-                const resPages = await fetch(`${baseUrl}banner-v2/pages`, noStore);
-                const pagesData = await resPages.json();
-                if (Array.isArray(pagesData)) {
-                    setAvailablePages(pagesData);
-                }
+            // Pages for "All Pages" and Pro's specific-page list
+            const resPages = await fetch(`${baseUrl}banner-v2/pages`, noStore);
+            const pagesData = await resPages.json();
+            if (Array.isArray(pagesData)) {
+                setAvailablePages(pagesData);
             }
         } catch (error) {
             console.error("Error fetching settings:", error);
@@ -1392,47 +627,43 @@ function App() {
         }
     };
 
-    const activeTemplate = TEMPLATES.find(t => t.id === selectedTemplateId) || TEMPLATES[0];
+    const activeTemplate = templates.find(t => t.id === selectedTemplateId) || templates[0];
     // The popup preview shows the live bar behind it, as visitors will see both.
     const previewBar = isPopupSlot ? (!isLoading && barConfig.isActive ? barConfig : null) : config;
-    const seasonalPack = SEASONAL_PACKS[config.layout] || null;
+    // The bottom position comes with Pro (BarFrame), as on the storefront.
+    const previewBarAtBottom = Boolean(BarFrame && previewBar && previewBar.position === 'bottom');
+    const seasonalPack = seasonalPacks[config.layout] || null;
     const isSeasonalLayout = !!seasonalPack;
     const activeSceneId = seasonalPack
         ? (seasonalPack.scenes[config.scene || config.hwScene] ? (config.scene || config.hwScene) : seasonalPack.defaultScene)
         : null;
     const visibleTemplates = templateCategory === 'all'
-        ? TEMPLATES
-        : TEMPLATES.filter(t => (t.category || 'basic') === templateCategory);
+        ? templates
+        : templates.filter(t => (t.category || 'basic') === templateCategory);
 
     const applyTemplate = (template) => {
-        if (template.isPro && !isPro) {
-            setProModalReason(`The "${template.name}" template is part of wiseCampaign Pro. Upgrade to unlock all seasonal templates.`);
-            setShowProModal(true);
-            return;
-        }
         setConfig(prev => (isPopupSlot ? buildPopupTemplateConfig(prev, template) : buildTemplateConfig(prev, template)));
         setShowTemplateModal(false);
     };
 
     // Popup card at its real size, as the visitor will see it.
-    const renderPopupCard = (cfg, { isMobileMode = false, isPreview = true, forcePro = false } = {}) => {
-        const pro = forcePro || isPro;
-        return (
-            <PopupContent
-                config={cfg}
-                isPro={pro}
-                isMobileMode={isMobileMode}
-                isPreview={isPreview}
-                showBranding={!pro || !cfg.hideBranding}
-                effectLayer={
-                    <BackgroundEffectLayer
-                        effect={pro ? cfg.bgEffect : 'none'}
-                        opacity={cfg.bgEffectOpacity !== undefined ? cfg.bgEffectOpacity : 60}
-                    />
-                }
-            />
-        );
-    };
+    const renderPopupCard = (cfg, { isMobileMode = false, isPreview = true } = {}) => (
+        <PopupContent
+            config={cfg}
+            seasonal={seasonal}
+            ctaAnimations={ctaAnimations}
+            isMobileMode={isMobileMode}
+            isPreview={isPreview}
+            showBranding={cfg.showBranding === true}
+            effectLayer={effectLayerFor(cfg)}
+        />
+    );
+
+    // Pro's animated background (config.bgEffect), drawn behind a design's content.
+    function effectLayerFor(cfg) {
+        if (!EffectLayer || !cfg) return null;
+        return <EffectLayer effect={cfg.bgEffect} opacity={cfg.bgEffectOpacity !== undefined ? cfg.bgEffectOpacity : 60} />;
+    }
 
 
     const CountdownTimer = ({ endDate, endTime, textColor, bgColor, label, labelPosition = 'left', daysLabel = 'D', hoursLabel = 'H', minutesLabel = 'M', secondsLabel = 'S', enableRecursion = false, recurrenceAmount = 24, recurrenceUnit = 'hours', isMobileMode = false }) => {
@@ -1512,170 +743,24 @@ function App() {
         );
     };
 
-    const BackgroundEffectLayer = ({ effect, opacity = 60 }) => {
-        if (!effect || effect === 'none') return null;
-        const op = opacity / 100;
-
-        if (effect === 'snow') {
-            const snowflakes = [
-                { left: '6%', delay: '0s', duration: '3.5s', size: '6px' },
-                { left: '16%', delay: '1.2s', duration: '4s', size: '8px' },
-                { left: '26%', delay: '0.4s', duration: '3.2s', size: '5px' },
-                { left: '36%', delay: '2s', duration: '4.5s', size: '7px' },
-                { left: '46%', delay: '0.8s', duration: '3.8s', size: '9px' },
-                { left: '56%', delay: '1.6s', duration: '3.4s', size: '6px' },
-                { left: '66%', delay: '0.2s', duration: '4.2s', size: '8px' },
-                { left: '76%', delay: '1.8s', duration: '3.6s', size: '5px' },
-                { left: '86%', delay: '0.6s', duration: '4.8s', size: '7px' },
-                { left: '95%', delay: '1.4s', duration: '3.3s', size: '6px' }
-            ];
-            return (
-                <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" style={{ opacity: op }}>
-                    {snowflakes.map((s, i) => (
-                        <div
-                            key={i}
-                            className="absolute rounded-full bg-white shadow-sm"
-                            style={{
-                                left: s.left,
-                                top: '-10px',
-                                width: s.size,
-                                height: s.size,
-                                animation: `snow-fall ${s.duration} ease-in-out infinite`,
-                                animationDelay: s.delay
-                            }}
-                        />
-                    ))}
-                </div>
-            );
-        }
-
-        if (effect === 'embers') {
-            const embers = [
-                { left: '8%', delay: '0s', duration: '2.8s', size: '4px', color: '#F59E0B' },
-                { left: '20%', delay: '1.1s', duration: '3.2s', size: '5px', color: '#EF4444' },
-                { left: '33%', delay: '0.5s', duration: '2.5s', size: '3px', color: '#F97316' },
-                { left: '46%', delay: '1.7s', duration: '3.5s', size: '6px', color: '#FBBF24' },
-                { left: '60%', delay: '0.2s', duration: '2.9s', size: '4px', color: '#EF4444' },
-                { left: '72%', delay: '1.4s', duration: '3.1s', size: '5px', color: '#F59E0B' },
-                { left: '84%', delay: '0.8s', duration: '2.6s', size: '3px', color: '#F97316' },
-                { left: '94%', delay: '1.9s', duration: '3.4s', size: '5px', color: '#EF4444' }
-            ];
-            return (
-                <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" style={{ opacity: op }}>
-                    {embers.map((e, i) => (
-                        <div
-                            key={i}
-                            className="absolute rounded-full shadow-[0_0_8px_currentColor]"
-                            style={{
-                                left: e.left,
-                                bottom: '0px',
-                                width: e.size,
-                                height: e.size,
-                                backgroundColor: e.color,
-                                color: e.color,
-                                animation: `ember-rise ${e.duration} ease-out infinite`,
-                                animationDelay: e.delay
-                            }}
-                        />
-                    ))}
-                </div>
-            );
-        }
-
-        if (effect === 'confetti') {
-            const confetti = [
-                { left: '10%', delay: '0s', duration: '3.2s', color: '#EC4899', width: '8px', height: '5px' },
-                { left: '22%', delay: '0.9s', duration: '3.6s', color: '#3B82F6', width: '6px', height: '6px' },
-                { left: '36%', delay: '1.6s', duration: '3.1s', color: '#FACC15', width: '9px', height: '4px' },
-                { left: '50%', delay: '0.3s', duration: '4s', color: '#10B981', width: '7px', height: '5px' },
-                { left: '64%', delay: '1.2s', duration: '3.4s', color: '#8B5CF6', width: '6px', height: '6px' },
-                { left: '78%', delay: '0.6s', duration: '3.7s', color: '#F97316', width: '8px', height: '4px' },
-                { left: '92%', delay: '1.8s', duration: '3.3s', color: '#EC4899', width: '7px', height: '5px' }
-            ];
-            return (
-                <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" style={{ opacity: op }}>
-                    {confetti.map((c, i) => (
-                        <div
-                            key={i}
-                            className="absolute rounded-sm"
-                            style={{
-                                left: c.left,
-                                top: '-10px',
-                                width: c.width,
-                                height: c.height,
-                                backgroundColor: c.color,
-                                animation: `confetti-drift ${c.duration} ease-in-out infinite`,
-                                animationDelay: c.delay
-                            }}
-                        />
-                    ))}
-                </div>
-            );
-        }
-
-        if (effect === 'aurora') {
-            return (
-                <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" style={{ opacity: op }}>
-                    <div
-                        className="absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/25 to-transparent blur-lg"
-                        style={{
-                            animation: 'aurora-sweep 6s ease-in-out infinite'
-                        }}
-                    />
-                </div>
-            );
-        }
-
-        if (effect === 'orbs') {
-            return (
-                <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" style={{ opacity: op }}>
-                    <div
-                        className="absolute -top-6 left-1/4 w-32 h-32 rounded-full bg-white/25 blur-xl"
-                        style={{ animation: 'orb-drift 4s ease-in-out infinite' }}
-                    />
-                    <div
-                        className="absolute -bottom-6 right-1/4 w-36 h-36 rounded-full bg-amber-300/20 blur-xl"
-                        style={{ animation: 'orb-drift 5s ease-in-out infinite 1.5s' }}
-                    />
-                </div>
-            );
-        }
-
-        if (effect === 'grid') {
-            return (
-                <div
-                    className="absolute inset-0 effect-grid-pattern pointer-events-none z-0"
-                    style={{ opacity: op }}
-                />
-            );
-        }
-
-        return null;
-    };
-
     // `cfg` renders a specific config (template previews); otherwise the live config is used.
-    const BannerContent = ({ isMobileMode = false, cfg = null, forcePro = false, isPreview = false, onClose = null, onTrack = null }) => {
+    const BannerContent = ({ isMobileMode = false, cfg = null, isPreview = false, onClose = null, onTrack = null }) => {
         const [copied, setCopied] = useState(false);
         const c = cfg || config;
-        const pro = forcePro || isPro;
         if (isLoading && !cfg) return null;
 
-        if (SEASONAL_PACKS[c.layout] && pro) {
+        // A seasonal design without Pro falls back to the basic layout below.
+        if (seasonal && seasonalPacks[c.layout]) {
+            const SeasonalBanner = seasonal.Banner;
             return (
                 <SeasonalBanner
                     config={c}
-                    isPro={pro}
                     isMobileMode={isMobileMode}
                     isPreview={isPreview}
                     onClose={onClose}
                     onTrack={onTrack}
-                    showBranding={!pro || !c.hideBranding}
-                    effectLayer={
-                        <BackgroundEffectLayer
-                            effect={c.bgEffect}
-                            opacity={c.bgEffectOpacity !== undefined ? c.bgEffectOpacity : 60}
-                        />
-                    }
+                    showBranding={c.showBranding === true}
+                    effectLayer={effectLayerFor(c)}
                 />
             );
         }
@@ -1744,10 +829,7 @@ function App() {
                     backgroundPosition: 'center'
                 }}
             >
-                <BackgroundEffectLayer
-                    effect={pro ? c.bgEffect : 'none'}
-                    opacity={c.bgEffectOpacity !== undefined ? c.bgEffectOpacity : 60}
-                />
+                {effectLayerFor(c)}
 
                 {c.showBogoBadge && (
                     <div className={`absolute z-[10000] animate-bounce-subtle pointer-events-none ${badgePositionClass}`}>
@@ -1875,14 +957,8 @@ function App() {
                     )}
 
                     {c.showCTA && (() => {
-                        const buttonAnim = pro && c.ctaAnimation ? c.ctaAnimation : 'none';
-                        let animClass = '';
-                        if (buttonAnim === 'pulse') animClass = 'animate-pulse-subtle';
-                        else if (buttonAnim === 'shake') animClass = 'animate-shake-subtle';
-                        else if (buttonAnim === 'bounce') animClass = 'animate-bounce-btn';
-                        else if (buttonAnim === 'heartbeat') animClass = 'animate-heartbeat';
-                        else if (buttonAnim === 'glow') animClass = 'animate-glow-pulse';
-                        else if (buttonAnim === 'shimmer') animClass = 'relative overflow-hidden after:absolute after:inset-0 after:-translate-x-full after:animate-[shimmer_2s_infinite] after:bg-gradient-to-r after:from-transparent after:via-white/40 after:to-transparent';
+                        // Pro's button animation classes (config.ctaAnimation)
+                        const animClass = (ctaAnimations && ctaAnimations[c.ctaAnimation]) || '';
 
                         return (
                             <a
@@ -1907,21 +983,15 @@ function App() {
                 </div>
 
 
-                {(!pro || !c.hideBranding) && (
-                    <a
-                        href="https://wisemattic.com/wisecampaign"
-                        target="_blank"
-                        rel="noopener noreferrer"
+                {c.showBranding === true && Credit && (
+                    <Credit
+                        color={c.headlineColor}
                         className={`text-[7.5px] font-medium opacity-75 hover:opacity-100 transition-opacity no-underline shrink-0 whitespace-nowrap flex items-center gap-0.5 z-[100] ${
                             isMobileMode
                                 ? 'mt-1 self-center'
                                 : 'absolute right-3 bottom-0.5 sm:right-6 sm:bottom-0.5'
                         }`}
-                        style={{ color: c.headlineColor }}
-                    >
-                        <span>Made with</span>
-                        <span className="font-bold underline">wiseCampaign</span>
-                    </a>
+                    />
                 )}
             </div>
         );
@@ -1956,44 +1026,28 @@ function App() {
             <StorefrontPopup
                 config={{ ...DEFAULT_POPUP_CONFIG, ...storefrontPopup }}
                 tracking={window.wiseBannerData?.tracking}
-                isPro={isPro}
+                seasonal={seasonal}
+                ctaAnimations={ctaAnimations}
                 preview={storefrontPreview === 'popup'}
-                effectLayer={
-                    <BackgroundEffectLayer
-                        effect={isPro ? storefrontPopup.bgEffect : 'none'}
-                        opacity={storefrontPopup.bgEffectOpacity !== undefined ? storefrontPopup.bgEffectOpacity : 60}
-                    />
-                }
+                effectLayer={effectLayerFor(storefrontPopup)}
             />
         );
 
         if (!storefrontHasBar || isDismissed) return popup || null;
 
-        const isSticky = isPro && config.isSticky;
-        const isBottom = isPro && config.position === 'bottom';
+        const bar = (
+            <>
+                <BannerContent onClose={handleDismiss} onTrack={track} />
+                {globalToast && <Toast message={globalToast} onClose={() => setGlobalToast(null)} />}
+            </>
+        );
 
-        let positionClasses = 'relative w-full z-[99990]';
-        let customStyle = {};
-
-        if (isSticky) {
-            positionClasses = isBottom
-                ? 'fixed bottom-0 left-0 right-0 z-[99999] shadow-[0_-4px_20px_rgba(0,0,0,0.15)]'
-                : 'fixed top-0 left-0 right-0 z-[99999] shadow-[0_4px_20px_rgba(0,0,0,0.15)]';
-
-            // Check if WordPress admin bar is present
-            const adminBar = typeof document !== 'undefined' ? document.getElementById('wpadminbar') : null;
-            if (adminBar && !isBottom) {
-                const adminBarHeight = adminBar.offsetHeight || 32;
-                customStyle.top = `${adminBarHeight}px`;
-            }
-        }
-
+        // A static bar at the top of the page; Pro's BarFrame adds the bottom and sticky placements.
         return (
             <>
-                <div ref={bannerContainerRef} className={positionClasses} style={customStyle}>
-                    <BannerContent onClose={handleDismiss} onTrack={track} />
-                    {globalToast && <Toast message={globalToast} onClose={() => setGlobalToast(null)} />}
-                </div>
+                {BarFrame
+                    ? <BarFrame config={config}>{bar}</BarFrame>
+                    : <div className="relative w-full z-[99990]">{bar}</div>}
                 {popup}
             </>
         );
@@ -2002,41 +1056,6 @@ function App() {
 
     return (
         <div className="flex flex-col h-screen bg-[#F8FAFC] text-[#1E293B] font-sans overflow-hidden">
-            {/* Pro Upgrade Modal (above the template modal, which can open it) */}
-            {showProModal && (
-                <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-slate-900/60 backdrop-blur-md animate-fade-in p-4">
-                    <div className="bg-white w-full max-w-sm rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] overflow-hidden scale-in p-8 flex flex-col items-center text-center border border-slate-100">
-                        <div className="w-16 h-16 rounded-2xl bg-amber-500 text-white flex items-center justify-center mb-6 shadow-lg shadow-amber-200" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                            <Crown size={32} />
-                        </div>
-                        <h2 className="text-2xl font-black text-[#0F172A] tracking-tight mb-2">
-                            Unlock Pro Feature
-                        </h2>
-                        <p className="text-slate-500 text-sm font-medium leading-relaxed mb-8">
-                            {proModalReason || 'Removing the "Made with wiseCampaign" branding requires a wiseCampaign Pro license.'}
-                        </p>
-                        <div className="flex gap-3 w-full">
-                            <button
-                                onClick={() => setShowProModal(false)}
-                                className="flex-1 px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition-all active:scale-95 border border-slate-200/60"
-                            >
-                                Cancel
-                            </button>
-                            <a
-                                href="https://wisemattic.com/wisecampaign/pricing"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => setShowProModal(false)}
-                                className="flex-1 px-5 py-3 bg-amber-500 hover:bg-amber-600 font-bold text-sm rounded-xl shadow-lg shadow-amber-200 transition-all active:scale-95 flex items-center justify-center gap-2 no-underline"
-                                style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}
-                            >
-                                <span className="font-bold" style={{ color: '#FFFFFF' }}>Upgrade Now</span>
-                                <Sparkles size={16} style={{ color: '#FFFFFF' }} />
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            )}
 
             {/* Status Confirmation Modal */}
             {showStatusConfirm && (
@@ -2121,8 +1140,9 @@ function App() {
                         <div className="px-6 sm:px-8 pb-4 border-b border-slate-100 flex items-center gap-2 overflow-x-auto shrink-0">
                             {TEMPLATE_CATEGORIES.map((category) => {
                                 const count = category.id === 'all'
-                                    ? TEMPLATES.length
-                                    : TEMPLATES.filter(t => (t.category || 'basic') === category.id).length;
+                                    ? templates.length
+                                    : templates.filter(t => (t.category || 'basic') === category.id).length;
+                                if (count === 0 && category.id !== 'all') return null;
                                 const isCurrent = templateCategory === category.id;
                                 return (
                                     <button
@@ -2146,7 +1166,6 @@ function App() {
                             <div className={`grid gap-5 ${isPopupSlot ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'}`}>
                                 {visibleTemplates.map((template) => {
                                     const isSelected = selectedTemplateId === template.id;
-                                    const isLocked = template.isPro && !isPro;
                                     return (
                                         <div
                                             key={template.id}
@@ -2178,15 +1197,15 @@ function App() {
                                                         <ScaledPreview width={600} lazy placeholderRatio={1.1}>
                                                             {/* Dimmed page behind the popup */}
                                                             <div className="flex items-center justify-center" style={{ padding: '44px 40px', background: 'radial-gradient(circle at 50% 35%, #475569 0%, #1E293B 75%)' }}>
-                                                                <div className="w-full" style={{ maxWidth: getPopupWidth(template.config, true) }}>
-                                                                    {renderPopupCard(buildPopupTemplateConfig(config, template), { forcePro: true })}
+                                                                <div className="w-full" style={{ maxWidth: getPopupWidth(template.config, seasonal) }}>
+                                                                    {renderPopupCard(buildPopupTemplateConfig(config, template))}
                                                                 </div>
                                                             </div>
                                                         </ScaledPreview>
                                                     ) : (
                                                         <>
                                                             <ScaledPreview width={1440} lazy>
-                                                                <BannerContent cfg={buildTemplateConfig(config, template)} forcePro isPreview />
+                                                                <BannerContent cfg={buildTemplateConfig(config, template)} isPreview />
                                                             </ScaledPreview>
 
                                                             {/* Page skeleton under the banner */}
@@ -2199,14 +1218,6 @@ function App() {
                                                         </>
                                                     )}
 
-                                                    {isLocked && (
-                                                        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 group-hover:bg-slate-900/45 transition-colors">
-                                                            <span className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2 px-4 py-2 rounded-full text-xs font-black shadow-xl" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                                                                <Lock size={14} />
-                                                                Unlock with Pro
-                                                            </span>
-                                                        </div>
-                                                    )}
                                                 </div>
                                             </div>
 
@@ -2234,15 +1245,15 @@ function App() {
                                                     type="button"
                                                     onClick={() => applyTemplate(template)}
                                                     disabled={isSelected}
-                                                    className={`shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 ${isSelected ? 'bg-slate-100 text-slate-400 cursor-default' : (isLocked ? 'shadow-sm hover:brightness-105' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-200')}`}
-                                                    style={isLocked && !isSelected ? { backgroundColor: '#F59E0B', color: '#FFFFFF' } : undefined}
+                                                    className={`shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 ${isSelected ? 'bg-slate-100 text-slate-400 cursor-default' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-200'}`}
                                                 >
-                                                    {isSelected ? <><Check size={14} /> Applied</> : (isLocked ? <><Crown size={14} /> Unlock Pro</> : 'Use Template')}
+                                                    {isSelected ? <><Check size={14} /> Applied</> : 'Use Template'}
                                                 </button>
                                             </div>
                                         </div>
                                     );
                                 })}
+
                             </div>
                         </div>
                     </div>
@@ -2328,12 +1339,7 @@ function App() {
                 <AnalyticsDashboard
                     apiUrl={window.wiseModuleData?.apiUrl || '/wp-json/wisecampaign/v1/'}
                     nonce={window.wiseModuleData?.nonce}
-                    isPro={isPro}
-                    templates={TEMPLATES}
-                    onUpgrade={(reason) => {
-                        setProModalReason(reason);
-                        setShowProModal(true);
-                    }}
+                    templates={templates}
                 />
             )}
 
@@ -3064,76 +2070,61 @@ function App() {
                                                 </div>
                                             </div>
                                         )}
-                                        {/* Background Effects (PRO) */}
-                                        <div className="space-y-2 pt-3 border-t border-slate-100">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="text-xs font-bold text-slate-600">Background Effect</span>
-                                                    {!isPro && (
-                                                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider bg-amber-500 text-white rounded shadow-sm" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                                                            PRO
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-1.5">
-                                                {[
-                                                    { id: 'none', label: 'None', icon: '🚫' },
-                                                    { id: 'snow', label: 'Snowflakes', icon: '❄️' },
-                                                    { id: 'confetti', label: 'Confetti', icon: '🎉' },
-                                                    { id: 'embers', label: 'Fire Embers', icon: '🔥' },
-                                                    { id: 'aurora', label: 'Light Sweep', icon: '✨' },
-                                                    { id: 'orbs', label: 'Floating Orbs', icon: '🫧' },
-                                                    { id: 'grid', label: 'Dot Matrix', icon: '📐' }
-                                                ].map((eff) => (
-                                                    <button
-                                                        key={eff.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            if (eff.id !== 'none' && !isPro) {
-                                                                setProModalReason('Dynamic background effects require a wiseCampaign Pro license.');
-                                                                setShowProModal(true);
-                                                                return;
-                                                            }
-                                                            setConfig(prev => ({ ...prev, bgEffect: eff.id }));
-                                                        }}
-                                                        className={`py-2 px-2.5 text-xs font-bold rounded-lg border transition-all flex items-center justify-between text-left cursor-pointer ${
-                                                            (config.bgEffect || 'none') === eff.id
-                                                                ? 'border-blue-600 bg-blue-50/50 text-blue-600 shadow-sm font-black'
-                                                                : 'border-slate-200 bg-white hover:border-slate-300 text-slate-600'
-                                                        }`}
-                                                    >
-                                                        <div className="flex items-center gap-1.5 truncate">
-                                                            <span className="text-sm">{eff.icon}</span>
-                                                            <span className="truncate">{eff.label}</span>
-                                                        </div>
-                                                        {eff.id !== 'none' && !isPro && (
-                                                            <span className="text-[7px] font-black uppercase tracking-wider bg-amber-100 text-amber-600 px-1 py-0.5 rounded ml-1">
-                                                                PRO
-                                                            </span>
-                                                        )}
-                                                    </button>
-                                                ))}
-                                            </div>
-
-                                            {/* Effect Intensity Slider */}
-                                            {config.bgEffect && config.bgEffect !== 'none' && (
-                                                <div className="flex items-center justify-between p-2 border border-slate-200 rounded-lg hover:border-slate-300 transition-colors group mt-2">
-                                                    <span className="text-xs font-bold text-slate-600">Effect Intensity</span>
-                                                    <div className="flex items-center gap-4">
-                                                        <input
-                                                            type="range"
-                                                            min="10"
-                                                            max="100"
-                                                            value={config.bgEffectOpacity !== undefined ? parseInt(config.bgEffectOpacity) : 60}
-                                                            onChange={(e) => setConfig(prev => ({ ...prev, bgEffectOpacity: parseInt(e.target.value) }))}
-                                                            className="w-28 accent-blue-600"
-                                                        />
-                                                        <span className="text-[10px] font-mono font-bold text-slate-400 w-8">{config.bgEffectOpacity || 60}%</span>
+                                        {/* Background effects (wiseCampaign Pro's EffectLayer) */}
+                                        {EffectLayer && (
+                                            <div className="space-y-2 pt-3 border-t border-slate-100">
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="text-xs font-bold text-slate-600">Background Effect</span>
                                                     </div>
                                                 </div>
-                                            )}
-                                        </div>
+                                                <div className="grid grid-cols-2 gap-1.5">
+                                                    {[
+                                                        { id: 'none', label: 'None', icon: '🚫' },
+                                                        { id: 'snow', label: 'Snowflakes', icon: '❄️' },
+                                                        { id: 'confetti', label: 'Confetti', icon: '🎉' },
+                                                        { id: 'embers', label: 'Fire Embers', icon: '🔥' },
+                                                        { id: 'aurora', label: 'Light Sweep', icon: '✨' },
+                                                        { id: 'orbs', label: 'Floating Orbs', icon: '🫧' },
+                                                        { id: 'grid', label: 'Dot Matrix', icon: '📐' }
+                                                    ].map((eff) => (
+                                                        <button
+                                                            key={eff.id}
+                                                            type="button"
+                                                            onClick={() => setConfig(prev => ({ ...prev, bgEffect: eff.id }))}
+                                                            className={`py-2 px-2.5 text-xs font-bold rounded-lg border transition-all flex items-center justify-between text-left cursor-pointer ${
+                                                                (config.bgEffect || 'none') === eff.id
+                                                                    ? 'border-blue-600 bg-blue-50/50 text-blue-600 shadow-sm font-black'
+                                                                    : 'border-slate-200 bg-white hover:border-slate-300 text-slate-600'
+                                                            }`}
+                                                        >
+                                                            <div className="flex items-center gap-1.5 truncate">
+                                                                <span className="text-sm">{eff.icon}</span>
+                                                                <span className="truncate">{eff.label}</span>
+                                                            </div>
+                                                        </button>
+                                                    ))}
+                                                </div>
+
+                                                {/* Effect Intensity Slider */}
+                                                {config.bgEffect && config.bgEffect !== 'none' && (
+                                                    <div className="flex items-center justify-between p-2 border border-slate-200 rounded-lg hover:border-slate-300 transition-colors group mt-2">
+                                                        <span className="text-xs font-bold text-slate-600">Effect Intensity</span>
+                                                        <div className="flex items-center gap-4">
+                                                            <input
+                                                                type="range"
+                                                                min="10"
+                                                                max="100"
+                                                                value={config.bgEffectOpacity !== undefined ? parseInt(config.bgEffectOpacity) : 60}
+                                                                onChange={(e) => setConfig(prev => ({ ...prev, bgEffectOpacity: parseInt(e.target.value) }))}
+                                                                className="w-28 accent-blue-600"
+                                                            />
+                                                            <span className="text-[10px] font-mono font-bold text-slate-400 w-8">{config.bgEffectOpacity || 60}%</span>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
 
                                         <div className="h-[1px] bg-slate-50" />
                                     </section>
@@ -3371,55 +2362,40 @@ function App() {
                                                 </div>
                                             </div>
 
-                                            {/* Button Animation (PRO) */}
-                                            <div className="space-y-2 pt-2 border-t border-slate-100">
-                                                <div className="flex items-center justify-between">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="text-xs font-bold text-slate-600">Button Animation</span>
-                                                        {!isPro && (
-                                                            <span className="px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider bg-amber-500 text-white rounded shadow-sm" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                                                                PRO
-                                                            </span>
-                                                        )}
+                                            {/* Button animations (wiseCampaign Pro's ctaAnimations) */}
+                                            {ctaAnimations && (
+                                                <div className="space-y-2 pt-2 border-t border-slate-100">
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-xs font-bold text-slate-600">Button Animation</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="grid grid-cols-2 gap-1.5">
+                                                        {[
+                                                            { id: 'none', label: 'None' },
+                                                            { id: 'pulse', label: 'Pulse' },
+                                                            { id: 'shake', label: 'Wobble' },
+                                                            { id: 'bounce', label: 'Bounce' },
+                                                            { id: 'heartbeat', label: 'Heartbeat' },
+                                                            { id: 'shimmer', label: 'Shimmer Glow' },
+                                                            { id: 'glow', label: 'Radiant Glow' }
+                                                        ].map((anim) => (
+                                                            <button
+                                                                key={anim.id}
+                                                                type="button"
+                                                                onClick={() => setConfig(prev => ({ ...prev, ctaAnimation: anim.id }))}
+                                                                className={`py-2 px-2.5 text-xs font-bold rounded-lg border transition-all flex items-center justify-between text-left cursor-pointer ${
+                                                                    (config.ctaAnimation || 'none') === anim.id
+                                                                        ? 'border-blue-600 bg-blue-50/50 text-blue-600 shadow-sm font-black'
+                                                                        : 'border-slate-200 bg-white hover:border-slate-300 text-slate-600'
+                                                                }`}
+                                                            >
+                                                                <span className="truncate">{anim.label}</span>
+                                                            </button>
+                                                        ))}
                                                     </div>
                                                 </div>
-                                                <div className="grid grid-cols-2 gap-1.5">
-                                                    {[
-                                                        { id: 'none', label: 'None' },
-                                                        { id: 'pulse', label: 'Pulse' },
-                                                        { id: 'shake', label: 'Wobble' },
-                                                        { id: 'bounce', label: 'Bounce' },
-                                                        { id: 'heartbeat', label: 'Heartbeat' },
-                                                        { id: 'shimmer', label: 'Shimmer Glow' },
-                                                        { id: 'glow', label: 'Radiant Glow' }
-                                                    ].map((anim) => (
-                                                        <button
-                                                            key={anim.id}
-                                                            type="button"
-                                                            onClick={() => {
-                                                                if (anim.id !== 'none' && !isPro) {
-                                                                    setProModalReason('Eye-catching button animations require a wiseCampaign Pro license.');
-                                                                    setShowProModal(true);
-                                                                    return;
-                                                                }
-                                                                setConfig(prev => ({ ...prev, ctaAnimation: anim.id }));
-                                                            }}
-                                                            className={`py-2 px-2.5 text-xs font-bold rounded-lg border transition-all flex items-center justify-between text-left cursor-pointer ${
-                                                                (config.ctaAnimation || 'none') === anim.id
-                                                                    ? 'border-blue-600 bg-blue-50/50 text-blue-600 shadow-sm font-black'
-                                                                    : 'border-slate-200 bg-white hover:border-slate-300 text-slate-600'
-                                                            }`}
-                                                        >
-                                                            <span className="truncate">{anim.label}</span>
-                                                            {anim.id !== 'none' && !isPro && (
-                                                                <span className="text-[7px] font-black uppercase tracking-wider bg-amber-100 text-amber-600 px-1 py-0.5 rounded ml-1">
-                                                                    PRO
-                                                                </span>
-                                                            )}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
+                                            )}
                                         </section>
                                     )}
 
@@ -3517,63 +2493,12 @@ function App() {
                                                 </div>
                                             </div>
                                         ))}
-                                        {isPro && (
-                                            <div className="space-y-3 pt-4 border-t border-slate-100 animate-fade-in">
-                                                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Specific Pages</h4>
-                                                <div className="space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
-                                                    {/* Home Page as a specific page option */}
-                                                    <div
-                                                        onClick={() => {
-                                                            setDisplaySettings(prev => {
-                                                                const newValue = !prev.displayOnHomePage;
-                                                                let newState = { ...prev, displayOnHomePage: newValue };
-                                                                if (!newValue) newState.displayOnAllPages = false;
-                                                                return newState;
-                                                            });
-                                                        }}
-                                                        className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer group ${displaySettings.displayOnHomePage ? 'border-blue-200 bg-blue-50/30' : 'border-slate-100 bg-white hover:border-slate-200'}`}
-                                                    >
-                                                        <span className={`text-[11px] font-black ${displaySettings.displayOnHomePage ? 'text-blue-600' : 'text-slate-500'}`}>Home Page</span>
-                                                        <div
-                                                            className={`w-8 h-4 rounded-full transition-all relative ${displaySettings.displayOnHomePage ? 'bg-blue-600 shadow-md shadow-blue-100' : 'bg-slate-200'}`}
-                                                        >
-                                                            <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${displaySettings.displayOnHomePage ? 'right-0.5' : 'left-0.5'}`} />
-                                                        </div>
-                                                    </div>
-
-                                                    {availablePages.map(page => {
-                                                        const isSelected = displaySettings.selectedPages?.some(id => String(id) === String(page.id));
-                                                        return (
-                                                            <div
-                                                                key={page.id}
-                                                                onClick={() => {
-                                                                    const currentSelected = displaySettings.selectedPages || [];
-                                                                    const isRemoving = isSelected;
-                                                                    const newSelected = isRemoving
-                                                                        ? currentSelected.filter(id => String(id) !== String(page.id))
-                                                                        : [...currentSelected, page.id];
-
-                                                                    setDisplaySettings(prev => {
-                                                                        let newState = { ...prev, selectedPages: newSelected };
-                                                                        if (isRemoving) {
-                                                                            newState.displayOnAllPages = false;
-                                                                        }
-                                                                        return newState;
-                                                                    });
-                                                                }}
-                                                                className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer group ${isSelected ? 'border-blue-200 bg-blue-50/30' : 'border-slate-100 bg-white hover:border-slate-200'}`}
-                                                            >
-                                                                <span className={`text-[11px] font-bold ${isSelected ? 'text-blue-600' : 'text-slate-500'}`}>{page.title}</span>
-                                                                <div
-                                                                    className={`w-8 h-4 rounded-full transition-all relative ${isSelected ? 'bg-blue-600 shadow-md shadow-blue-100' : 'bg-slate-200'}`}
-                                                                >
-                                                                    <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isSelected ? 'right-0.5' : 'left-0.5'}`} />
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </div>
+                                        {PagesPanel && (
+                                            <PagesPanel
+                                                displaySettings={displaySettings}
+                                                setDisplaySettings={setDisplaySettings}
+                                                availablePages={availablePages}
+                                            />
                                         )}
                                     </div>
 
@@ -3678,73 +2603,52 @@ function App() {
                                     )}
 
                                     {!isPopupSlot && (<>
-                                    <div className="space-y-3 pt-6 border-t border-slate-100">
-                                        <h3 className="text-sm font-black text-[#0F172A] tracking-tight">Banner Position</h3>
-                                        <p className="text-[10px] text-slate-400 font-medium -mt-1">
-                                            Select whether the banner displays at the top or bottom of your store.
-                                        </p>
-                                        <div className="bg-slate-100/80 p-1 rounded-xl flex items-center gap-1 border border-slate-200/50">
-                                            <button
-                                                type="button"
-                                                onClick={() => setConfig(prev => ({ ...prev, position: 'top' }))}
-                                                className={`flex-1 py-2.5 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${config.position !== 'bottom' ? 'bg-white shadow-sm text-[#0F172A] border border-slate-200/40' : 'text-slate-500 hover:text-slate-700'}`}
-                                            >
-                                                Top
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (!isPro) {
-                                                        setProModalReason('Setting the banner position to Bottom requires a wiseCampaign Pro license.');
-                                                        setShowProModal(true);
-                                                        return;
-                                                    }
-                                                    setConfig(prev => ({ ...prev, position: 'bottom' }));
-                                                }}
-                                                className={`flex-1 py-2.5 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 relative cursor-pointer ${config.position === 'bottom' && isPro ? 'bg-white shadow-sm text-[#0F172A] border border-slate-200/40' : 'text-slate-500 hover:text-slate-700'}`}
-                                            >
-                                                <span>Bottom</span>
-                                                {!isPro && (
-                                                    <span className="px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider bg-amber-500 text-white rounded shadow-sm" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                                                        PRO
-                                                    </span>
-                                                )}
-                                            </button>
-                                        </div>
+                                    {/* Position and sticky bar (wiseCampaign Pro's BarFrame); without it the bar is static at the top */}
+                                    {BarFrame && (
+                                        <div className="space-y-3 pt-6 border-t border-slate-100">
+                                            <h3 className="text-sm font-black text-[#0F172A] tracking-tight">Banner Position</h3>
+                                            <p className="text-[10px] text-slate-400 font-medium -mt-1">
+                                                Select whether the banner displays at the top or bottom of your store.
+                                            </p>
+                                            <div className="bg-slate-100/80 p-1 rounded-xl flex items-center gap-1 border border-slate-200/50">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfig(prev => ({ ...prev, position: 'top' }))}
+                                                    className={`flex-1 py-2.5 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${config.position !== 'bottom' ? 'bg-white shadow-sm text-[#0F172A] border border-slate-200/40' : 'text-slate-500 hover:text-slate-700'}`}
+                                                >
+                                                    Top
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfig(prev => ({ ...prev, position: 'bottom' }))}
+                                                    className={`flex-1 py-2.5 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 relative cursor-pointer ${config.position === 'bottom' ? 'bg-white shadow-sm text-[#0F172A] border border-slate-200/40' : 'text-slate-500 hover:text-slate-700'}`}
+                                                >
+                                                    <span>Bottom</span>
+                                                </button>
+                                            </div>
 
-                                        <div
-                                            onClick={() => {
-                                                if (!isPro) {
-                                                    setProModalReason('Enabling sticky / floating banner placement requires a wiseCampaign Pro license.');
-                                                    setShowProModal(true);
-                                                    return;
-                                                }
-                                                setConfig(prev => ({ ...prev, isSticky: !prev.isSticky }));
-                                            }}
-                                            className="flex items-center justify-between p-3.5 bg-white rounded-md border border-slate-100 hover:border-blue-200 transition-colors cursor-pointer group text-left shadow-sm mt-3"
-                                        >
-                                            <div className="flex flex-col pr-2">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-xs font-black text-slate-600 group-hover:text-blue-600">
-                                                        Sticky (Floating) Banner
-                                                    </span>
-                                                    {!isPro && (
-                                                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider bg-amber-500 text-white rounded shadow-sm" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                                                            PRO
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <span className="text-[10px] text-slate-400 font-medium mt-0.5">
-                                                    Keep banner fixed while scrolling
-                                                </span>
-                                            </div>
                                             <div
-                                                className={`w-10 h-5 rounded-full transition-all relative shrink-0 ${config.isSticky && isPro ? 'bg-blue-600 shadow-lg shadow-blue-200' : 'bg-slate-200'}`}
+                                                onClick={() => setConfig(prev => ({ ...prev, isSticky: !prev.isSticky }))}
+                                                className="flex items-center justify-between p-3.5 bg-white rounded-md border border-slate-100 hover:border-blue-200 transition-colors cursor-pointer group text-left shadow-sm mt-3"
                                             >
-                                                <div className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${config.isSticky && isPro ? 'right-1' : 'left-1'}`} />
+                                                <div className="flex flex-col pr-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-xs font-black text-slate-600 group-hover:text-blue-600">
+                                                            Sticky (Floating) Banner
+                                                        </span>
+                                                    </div>
+                                                    <span className="text-[10px] text-slate-400 font-medium mt-0.5">
+                                                        Keep banner fixed while scrolling
+                                                    </span>
+                                                </div>
+                                                <div
+                                                    className={`w-10 h-5 rounded-full transition-all relative shrink-0 ${config.isSticky ? 'bg-blue-600 shadow-lg shadow-blue-200' : 'bg-slate-200'}`}
+                                                >
+                                                    <div className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${config.isSticky ? 'right-1' : 'left-1'}`} />
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
+                                    )}
 
                                     {isSeasonalLayout && (
                                         <div
@@ -3764,41 +2668,8 @@ function App() {
                                     )}
                                     </>)}
 
-                                    <div className="space-y-3 pt-6 border-t border-slate-100">
-                                        <h3 className="text-sm font-black text-[#0F172A] tracking-tight">Branding Settings</h3>
-                                        <div
-                                            onClick={() => {
-                                                if (!isPro) {
-                                                    setProModalReason('Removing the "Made with wiseCampaign" branding requires a wiseCampaign Pro license.');
-                                                    setShowProModal(true);
-                                                    return;
-                                                }
-                                                setConfig(prev => ({ ...prev, hideBranding: !prev.hideBranding }));
-                                            }}
-                                            className="flex items-center justify-between p-4 bg-white rounded-md border border-slate-100 hover:border-blue-200 transition-colors cursor-pointer group text-left shadow-sm"
-                                        >
-                                            <div className="flex flex-col pr-2">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-xs font-black text-slate-600 group-hover:text-blue-600">
-                                                        Hide "Made with wiseCampaign"
-                                                    </span>
-                                                    {!isPro && (
-                                                        <span className="px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider bg-amber-500 text-white rounded shadow-sm" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                                                            PRO
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <span className="text-[10px] text-slate-400 font-medium mt-0.5">
-                                                    Remove branding badge from banner
-                                                </span>
-                                            </div>
-                                            <div
-                                                className={`w-10 h-5 rounded-full transition-all relative shrink-0 ${config.hideBranding && isPro ? 'bg-blue-600 shadow-lg shadow-blue-200' : 'bg-slate-200'}`}
-                                            >
-                                                <div className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${config.hideBranding && isPro ? 'right-1' : 'left-1'}`} />
-                                            </div>
-                                        </div>
-                                    </div>
+                                    {/* Add-on settings (wiseCampaign Pro: the "Made with wiseCampaign" credit link) */}
+                                    {BrandingPanel && <BrandingPanel config={config} setConfig={setConfig} />}
                                 </div>
                             )}
                         </div>
@@ -3881,7 +2752,7 @@ function App() {
                                     </div>
 
                                     {/* Top Banner (LIVE) */}
-                                    {previewBar && previewBar.position !== 'bottom' && (
+                                    {previewBar && !previewBarAtBottom && (
                                         <BannerContent isMobileMode={true} cfg={isPopupSlot ? previewBar : null} />
                                     )}
 
@@ -3931,7 +2802,7 @@ function App() {
                                     </div>
 
                                     {/* Bottom Banner (LIVE) */}
-                                    {previewBar && previewBar.position === 'bottom' && (
+                                    {previewBarAtBottom && (
                                         <BannerContent isMobileMode={true} cfg={isPopupSlot ? previewBar : null} />
                                     )}
 
@@ -3942,7 +2813,7 @@ function App() {
 
                                     {/* Exit-intent popup (LIVE) */}
                                     {isPopupSlot && !isLoading && (
-                                        <PopupShell isPreview isMobileMode maxWidth={getPopupWidth(config, isPro)} closeColor={config.headlineColor}>
+                                        <PopupShell isPreview isMobileMode maxWidth={getPopupWidth(config, seasonal)} closeColor={config.headlineColor}>
                                             {renderPopupCard(config, { isMobileMode: true })}
                                         </PopupShell>
                                     )}
@@ -3968,7 +2839,7 @@ function App() {
                                 </div>
 
                                 {/* Top Banner Preview (LIVE) */}
-                                {previewBar && previewBar.position !== 'bottom' && (
+                                {previewBar && !previewBarAtBottom && (
                                     <BannerContent isMobileMode={false} cfg={isPopupSlot ? previewBar : null} />
                                 )}
 
@@ -4046,13 +2917,13 @@ function App() {
                                 </div>
 
                                 {/* Bottom Banner Preview (LIVE) */}
-                                {previewBar && previewBar.position === 'bottom' && (
+                                {previewBarAtBottom && (
                                     <BannerContent isMobileMode={false} cfg={isPopupSlot ? previewBar : null} />
                                 )}
 
                                 {/* Exit-intent popup (LIVE) */}
                                 {isPopupSlot && !isLoading && (
-                                    <PopupShell isPreview maxWidth={getPopupWidth(config, isPro)} closeColor={config.headlineColor}>
+                                    <PopupShell isPreview maxWidth={getPopupWidth(config, seasonal)} closeColor={config.headlineColor}>
                                         {renderPopupCard(config)}
                                     </PopupShell>
                                 )}

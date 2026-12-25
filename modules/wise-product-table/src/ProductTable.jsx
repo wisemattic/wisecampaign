@@ -1,11 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DESIGN_DEFAULTS, LABEL_DEFAULTS } from './options.js';
+import { useExtension } from '../../shared/extensions.js';
 
 /**
  * The product table, shared by the storefront (storefront.jsx) and the admin preview (App.jsx).
- * Styles live in includes/css/product-table.css; the design settings arrive as CSS variables.
+ * Styles live in assets/css/product-table.css; the design settings arrive as CSS variables.
  *
  * onAddToCart(productId, quantity, variationId, attributes) resolves to { ok, message, url }.
+ *
+ * Add-ons (wiseCampaign Pro) register parts for 'wise-product-table':
+ * - columns: [{ id, heading, render(product) }] more columns
+ * - filters: { controls(api), test(product, api) } toolbar filters; api = { table, products, values, setValue }
+ * - selection: { enabled(table), rowCheckbox(product, api), headerCheckbox(api), bar(where, api) } picking rows,
+ *   api = { table, selected, setSelected, busy, setBusy, rowState, add, visible, labels, currency, formatMoney }
  */
 
 const RADIUS = { square: '0px', rounded: '8px', pill: '999px' };
@@ -46,17 +53,17 @@ export default function ProductTable({ table, products, design, labels, currency
     const d = { ...DESIGN_DEFAULTS, ...design };
     const t = { ...LABEL_DEFAULTS, ...labels };
     const rootRef = useRef(null);
+    const ext = useExtension('wise-product-table');
 
     const [query, setQuery] = useState('');
-    const [category, setCategory] = useState('');
-    const [attrFilters, setAttrFilters] = useState({});
+    const [filterValues, setFilterValues] = useState({});
     const [sort, setSort] = useState({ key: '', dir: 'asc' });
     const [page, setPage] = useState(1);
     const [selected, setSelected] = useState([]);
+    const [busy, setBusy] = useState(false);
     const [qty, setQty] = useState({});
     const [choices, setChoices] = useState({});
     const [status, setStatus] = useState({}); // id => { state: 'adding' | 'added' | 'error', message }
-    const [bulkBusy, setBulkBusy] = useState(false);
     const [width, setWidth] = useState(0);
 
     useEffect(() => {
@@ -68,40 +75,34 @@ export default function ProductTable({ table, products, design, labels, currency
 
     useEffect(() => {
         setPage(1);
-    }, [query, category, attrFilters, sort, table.perPage, products]);
+    }, [query, filterValues, sort, table.perPage, products]);
 
-    const columns = table.columns;
-    const showBuy = table.columns.includes('buy');
-    const bulkEnabled = showBuy && table.bulkCart !== 'none';
+    // Columns an add-on adds; saved columns nobody renders (an add-on that is off) are left out
+    const extraColumns = ext.columns || [];
+    const known = ['image', 'name', 'price', 'buy', ...extraColumns.map((c) => c.id)];
+    const columns = table.columns.filter((c) => known.includes(c));
+    const showBuy = columns.includes('buy');
 
     // Cards instead of a table when the table itself is too narrow for its columns, whatever the screen size
     const minTableWidth = Math.max(640, columns.length * 115 + (showBuy ? 120 : 0));
     const mobile = forceMobile || (width > 0 && width < minTableWidth);
 
-    // Filter lists come from the products in the table
-    const categories = useMemo(() => [...new Set(products.flatMap((p) => p.categories))].sort(), [products]);
-    const attributeFilters = useMemo(() => {
-        const counts = {};
-        products.forEach((p) => Object.keys(p.attributes || {}).forEach((name) => { counts[name] = (counts[name] || 0) + 1; }));
-        return Object.keys(counts)
-            .sort((a, b) => counts[b] - counts[a])
-            .slice(0, 3)
-            .map((name) => ({ name, values: [...new Set(products.flatMap((p) => p.attributes?.[name] || []))].sort() }));
-    }, [products]);
+    const filterApi = { table, products, values: filterValues, setValue: (key, value) => setFilterValues((f) => ({ ...f, [key]: value })) };
+    const filters = ext.filters;
 
     const filtered = useMemo(() => {
         const q = normalize(query);
         let list = products.filter((p) => {
             if (q && !normalize([p.name, p.sku, p.summary, ...p.categories, ...p.tags].join(' ')).includes(q)) return false;
-            if (category && !p.categories.includes(category)) return false;
-            return Object.entries(attrFilters).every(([name, value]) => !value || (p.attributes?.[name] || []).includes(value));
+            return !filters || filters.test(p, filterApi);
         });
         if (sort.key) {
             const factor = sort.dir === 'asc' ? 1 : -1;
             list = [...list].sort((a, b) => (sort.key === 'price' ? a.price - b.price : a.name.localeCompare(b.name)) * factor);
         }
         return list;
-    }, [products, query, category, attrFilters, sort]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [products, query, filterValues, sort, filters, table]);
 
     const perPage = Math.max(1, Number(table.perPage) || 10);
     const pages = Math.max(1, Math.ceil(filtered.length / perPage));
@@ -130,27 +131,11 @@ export default function ProductTable({ table, products, design, labels, currency
         return res.ok;
     };
 
-    const selectedRows = products.filter((p) => selected.includes(p.id) && rowState(p).canAdd);
-    const bulkItems = selectedRows.reduce((sum, p) => sum + rowState(p).quantity, 0);
-    const bulkTotal = selectedRows.reduce((sum, p) => sum + rowState(p).price * rowState(p).quantity, 0);
-    const bulkText = (bulkItems === 1 ? t.bulkSingular : t.bulkPlural)
-        .replaceAll('{items}', bulkItems)
-        .replaceAll('{total}', formatMoney(bulkTotal, currency));
-
-    const addSelected = async () => {
-        setBulkBusy(true);
-        for (const p of selectedRows) {
-            // One at a time: WooCommerce updates the cart session per request
-            // eslint-disable-next-line no-await-in-loop
-            await add(p);
-        }
-        setSelected([]);
-        setBulkBusy(false);
-    };
-
     const toggleSort = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
-    const selectableOnPage = visible.filter((p) => rowState(p).canAdd).map((p) => p.id);
-    const allOnPageSelected = selectableOnPage.length > 0 && selectableOnPage.every((id) => selected.includes(id));
+
+    // Picking rows (an add-on's "add selected" button), only with the Buy column
+    const selection = showBuy && ext.selection?.enabled(table) ? ext.selection : null;
+    const selectionApi = { table, products, selected, setSelected, busy, setBusy, rowState, add, visible, labels: t, currency, formatMoney };
 
     const style = {
         '--wpt-header-bg': d.headerBg,
@@ -171,7 +156,7 @@ export default function ProductTable({ table, products, design, labels, currency
         '--wpt-header-case': d.uppercaseHeader ? 'uppercase' : 'none',
     };
 
-    const heading = (id) => ({ image: '', name: 'Product', sku: 'SKU', summary: 'Description', categories: 'Categories', tags: 'Tags', stock: 'Stock', price: 'Price', buy: '' }[id]);
+    const heading = (id) => ({ image: '', name: 'Product', price: 'Price', buy: '' }[id] ?? extraColumns.find((c) => c.id === id)?.heading ?? '');
 
     // A render function, not a component: a component defined here would remount on every
     // render and the quantity field would lose focus while typing.
@@ -244,82 +229,27 @@ export default function ProductTable({ table, products, design, labels, currency
                 return <a href={p.url} className="wpt-thumb"><img src={p.image} alt="" loading="lazy" /></a>;
             case 'name':
                 return <a href={p.url} className="wpt-name">{p.name}</a>;
-            case 'sku':
-                return <span className="wpt-muted">{p.sku || '—'}</span>;
-            case 'summary':
-                return <span className="wpt-summary">{p.summary}</span>;
-            case 'categories':
-                return <span className="wpt-muted">{p.categories.join(', ') || '—'}</span>;
-            case 'tags':
-                return <span className="wpt-muted">{p.tags.join(', ') || '—'}</span>;
-            case 'stock':
-                return <span className={`wpt-stock${p.inStock ? '' : ' is-out'}`}>{p.stockText}</span>;
             case 'price':
                 return <span className="wpt-price" dangerouslySetInnerHTML={priceHtml(p)} />;
             case 'buy':
                 return renderBuy(p);
-            default:
-                return null;
+            default: {
+                const column = extraColumns.find((c) => c.id === id);
+                return column ? column.render(p) : null;
+            }
         }
     };
 
-    const checkbox = (p) => (
-        <input
-            type="checkbox"
-            className="wpt-check"
-            aria-label={`Select ${p.name}`}
-            disabled={!rowState(p).canAdd}
-            checked={selected.includes(p.id)}
-            onChange={(e) => setSelected((s) => (e.target.checked ? [...s, p.id] : s.filter((id) => id !== p.id)))}
-        />
-    );
-
-    // With buttons above and below, the hint shows only above
-    const bulkBar = (where) => bulkEnabled && (table.bulkCart === where || table.bulkCart === 'both')
-        && (selectedRows.length || where === 'above' || table.bulkCart === 'below') && (
-        <div className={`wpt-bulk wpt-bulk--${where}`}>
-            {selectedRows.length ? (
-                <button type="button" className={`wpt-btn${bulkBusy ? ' is-busy' : ''}`} disabled={bulkBusy} aria-busy={bulkBusy} onClick={addSelected}>
-                    {bulkText}
-                </button>
-            ) : (
-                <span className="wpt-muted">{t.bulkHint}</span>
-            )}
-        </div>
-    );
-
-    const filtersActive = query || category || Object.values(attrFilters).some(Boolean);
-    const bulkAbove = bulkBar('above');
+    const filterControls = filters ? filters.controls({ ...filterApi, reset: () => { setQuery(''); setFilterValues({}); }, query }) : null;
+    const selectionAbove = selection ? selection.bar('above', selectionApi) : null;
 
     return (
         <div ref={rootRef} className={`wpt${mobile ? ' wpt--cards' : ''}`} style={style}>
-            {(table.showSearch || bulkAbove || (table.showFilters && (categories.length > 1 || attributeFilters.length))) && (
+            {(table.showSearch || selectionAbove || filterControls) && (
                 <div className="wpt-toolbar">
-                    {table.showFilters && categories.length > 1 && (
-                        <select className="wpt-select" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
-                            <option value="">All categories</option>
-                            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                    )}
-                    {table.showFilters && attributeFilters.map((f) => (
-                        <select
-                            key={f.name}
-                            className="wpt-select"
-                            value={attrFilters[f.name] || ''}
-                            onChange={(e) => setAttrFilters((a) => ({ ...a, [f.name]: e.target.value }))}
-                            aria-label={f.name}
-                        >
-                            <option value="">{f.name}</option>
-                            {f.values.map((v) => <option key={v} value={v}>{v}</option>)}
-                        </select>
-                    ))}
-                    {filtersActive && (
-                        <button type="button" className="wpt-reset" onClick={() => { setQuery(''); setCategory(''); setAttrFilters({}); }}>
-                            Reset
-                        </button>
-                    )}
+                    {filterControls}
                     <div className="wpt-toolbar__end">
-                        {bulkAbove}
+                        {selectionAbove}
                         {table.showSearch && (
                             <input
                                 type="search"
@@ -340,7 +270,7 @@ export default function ProductTable({ table, products, design, labels, currency
                 <div className="wpt-cards">
                     {visible.map((p) => (
                         <div key={p.id} className="wpt-card">
-                            {bulkEnabled && <div className="wpt-card__check">{checkbox(p)}</div>}
+                            {selection && <div className="wpt-card__check">{selection.rowCheckbox(p, selectionApi)}</div>}
                             {columns.includes('image') && cell('image', p)}
                             <div className="wpt-card__body">
                                 {cell('name', p)}
@@ -358,20 +288,7 @@ export default function ProductTable({ table, products, design, labels, currency
                     <table className="wpt-table">
                         <thead>
                             <tr>
-                                {bulkEnabled && (
-                                    <th className="wpt-col-check">
-                                        <input
-                                            type="checkbox"
-                                            className="wpt-check"
-                                            aria-label="Select all on this page"
-                                            disabled={!selectableOnPage.length}
-                                            checked={allOnPageSelected}
-                                            onChange={(e) => setSelected((s) => (e.target.checked
-                                                ? [...new Set([...s, ...selectableOnPage])]
-                                                : s.filter((id) => !selectableOnPage.includes(id))))}
-                                        />
-                                    </th>
-                                )}
+                                {selection && <th className="wpt-col-check">{selection.headerCheckbox(selectionApi)}</th>}
                                 {columns.map((c) => (
                                     <th key={c} className={`wpt-col-${c}`}>
                                         {c === 'name' || c === 'price' ? (
@@ -386,7 +303,7 @@ export default function ProductTable({ table, products, design, labels, currency
                         <tbody>
                             {visible.map((p) => (
                                 <tr key={p.id}>
-                                    {bulkEnabled && <td className="wpt-col-check">{checkbox(p)}</td>}
+                                    {selection && <td className="wpt-col-check">{selection.rowCheckbox(p, selectionApi)}</td>}
                                     {columns.map((c) => <td key={c} className={`wpt-col-${c}`}>{cell(c, p)}</td>)}
                                 </tr>
                             ))}
@@ -395,7 +312,7 @@ export default function ProductTable({ table, products, design, labels, currency
                 </div>
             )}
 
-            {bulkBar('below')}
+            {selection && selection.bar('below', selectionApi)}
 
             {filtered.length > 0 && (
                 <div className="wpt-footer">

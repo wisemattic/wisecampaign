@@ -142,11 +142,10 @@ class Ledger
     public static function refresh($user_id)
     {
         global $wpdb;
-        $table = self::table();
         $row = $wpdb->get_row($wpdb->prepare(
             "SELECT COALESCE(SUM(points), 0) AS balance,
                 COALESCE(SUM(CASE WHEN type IN ('earn', 'reverse') THEN points ELSE 0 END), 0) AS lifetime
-            FROM {$table} WHERE user_id = %d",
+            FROM {$wpdb->prefix}wiserewards_ledger WHERE user_id = %d",
             $user_id
         ), ARRAY_A);
         $balance = (int) ($row['balance'] ?? 0);
@@ -184,14 +183,15 @@ class Ledger
         if (!$types) {
             return 0;
         }
-        $sql = $wpdb->prepare(
-            'SELECT COALESCE(SUM(points), 0) FROM ' . self::table() . ' WHERE source = %s AND object_id = %d AND type IN (' . implode(',', array_fill(0, count($types), '%s')) . ')',
-            array_merge([$source, $object_id], $types)
-        );
-        if ($user_id) {
-            $sql .= $wpdb->prepare(' AND user_id = %d', $user_id);
-        }
-        return (int) $wpdb->get_var($sql);
+        // The types are from self::TYPES, so none has a comma; user 0 means every customer
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COALESCE(SUM(points), 0) FROM {$wpdb->prefix}wiserewards_ledger WHERE source = %s AND object_id = %d AND FIND_IN_SET(type, %s) AND (%d = 0 OR user_id = %d)",
+            $source,
+            $object_id,
+            implode(',', $types),
+            (int) $user_id,
+            (int) $user_id
+        ));
     }
 
     /**
@@ -204,7 +204,7 @@ class Ledger
             return false;
         }
         return (bool) $wpdb->get_var($wpdb->prepare(
-            'SELECT 1 FROM ' . self::table() . " WHERE user_id = %d AND source = %s AND ref_id = %d AND type = 'earn' LIMIT 1",
+            "SELECT 1 FROM {$wpdb->prefix}wiserewards_ledger WHERE user_id = %d AND source = %s AND ref_id = %d AND type = 'earn' LIMIT 1",
             $user_id,
             $source,
             $ref_id
@@ -220,17 +220,16 @@ class Ledger
         if (!get_option(self::DB_OPTION)) {
             return ['rows' => [], 'total' => 0];
         }
-        $table = self::table();
         $per_page = max(1, min(100, (int) $per_page));
         $offset = (max(1, (int) $page) - 1) * $per_page;
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT id, points, balance, type, source, object_id, ref_id, note, created_by, created_at FROM {$table}
+            "SELECT id, points, balance, type, source, object_id, ref_id, note, created_by, created_at FROM {$wpdb->prefix}wiserewards_ledger
             WHERE user_id = %d ORDER BY id DESC LIMIT %d OFFSET %d",
             $user_id,
             $per_page,
             $offset
         ), ARRAY_A);
-        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE user_id = %d", $user_id));
+        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}wiserewards_ledger WHERE user_id = %d", $user_id));
         return ['rows' => array_map([__CLASS__, 'describe'], (array) $rows), 'total' => $total];
     }
 
@@ -243,11 +242,15 @@ class Ledger
         switch ($row['source']) {
             case 'order':
                 $what = [
+                    /* translators: %s: order number */
                     'earn'    => __('Order #%s', 'wisecampaign'),
+                    /* translators: %s: order number */
                     'reverse' => __('Order #%s refunded or cancelled', 'wisecampaign'),
+                    /* translators: %s: order number */
                     'redeem'  => __('Used on order #%s', 'wisecampaign'),
+                    /* translators: %s: order number */
                     'restore' => __('Returned from order #%s', 'wisecampaign'),
-                ][$row['type']] ?? __('Order #%s', 'wisecampaign');
+                ][$row['type']] ?? /* translators: %s: order number */ __('Order #%s', 'wisecampaign');
                 $text = sprintf($what, $object_id);
                 break;
             case 'signup':
@@ -307,36 +310,62 @@ class Ledger
         if (!get_option(self::DB_OPTION)) {
             return ['rows' => [], 'total' => 0];
         }
-        $table = self::table();
         $per_page = max(1, min(100, (int) $per_page));
         $offset = (max(1, (int) $page) - 1) * $per_page;
-        $order = [
-            'balance'  => 'balance DESC',
-            'earned'   => 'earned DESC',
-            'redeemed' => 'redeemed DESC',
-            'recent'   => 'last_at DESC',
-        ][$orderby] ?? 'balance DESC';
+        // Highest first; %i needs WordPress 6.2
+        $column = [
+            'balance'  => 'balance',
+            'earned'   => 'earned',
+            'redeemed' => 'redeemed',
+            'recent'   => 'last_at',
+        ][$orderby] ?? 'balance';
 
-        $where = '';
-        $args = [];
         if ($search !== '') {
             $like = '%' . $wpdb->esc_like($search) . '%';
-            $where = 'WHERE u.user_email LIKE %s OR u.display_name LIKE %s OR u.user_login LIKE %s';
-            $args = [$like, $like, $like];
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT l.*, u.display_name, u.user_email FROM (
+                    SELECT user_id, SUM(points) AS balance,
+                        SUM(CASE WHEN type IN ('earn', 'reverse') THEN points ELSE 0 END) AS earned,
+                        -SUM(CASE WHEN type IN ('redeem', 'restore') THEN points ELSE 0 END) AS redeemed,
+                        MAX(created_at) AS last_at
+                    FROM {$wpdb->prefix}wiserewards_ledger GROUP BY user_id
+                ) l JOIN {$wpdb->users} u ON u.ID = l.user_id
+                WHERE u.user_email LIKE %s OR u.display_name LIKE %s OR u.user_login LIKE %s
+                ORDER BY %i DESC, l.user_id DESC LIMIT %d OFFSET %d",
+                $like,
+                $like,
+                $like,
+                $column,
+                $per_page,
+                $offset
+            ), ARRAY_A);
+            $total = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM (SELECT user_id FROM {$wpdb->prefix}wiserewards_ledger GROUP BY user_id) l
+                JOIN {$wpdb->users} u ON u.ID = l.user_id
+                WHERE u.user_email LIKE %s OR u.display_name LIKE %s OR u.user_login LIKE %s",
+                $like,
+                $like,
+                $like
+            ));
+        } else {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT l.*, u.display_name, u.user_email FROM (
+                    SELECT user_id, SUM(points) AS balance,
+                        SUM(CASE WHEN type IN ('earn', 'reverse') THEN points ELSE 0 END) AS earned,
+                        -SUM(CASE WHEN type IN ('redeem', 'restore') THEN points ELSE 0 END) AS redeemed,
+                        MAX(created_at) AS last_at
+                    FROM {$wpdb->prefix}wiserewards_ledger GROUP BY user_id
+                ) l JOIN {$wpdb->users} u ON u.ID = l.user_id
+                ORDER BY %i DESC, l.user_id DESC LIMIT %d OFFSET %d",
+                $column,
+                $per_page,
+                $offset
+            ), ARRAY_A);
+            $total = (int) $wpdb->get_var(
+                "SELECT COUNT(*) FROM (SELECT user_id FROM {$wpdb->prefix}wiserewards_ledger GROUP BY user_id) l
+                JOIN {$wpdb->users} u ON u.ID = l.user_id"
+            );
         }
-        $base = "FROM (
-                SELECT user_id, SUM(points) AS balance,
-                    SUM(CASE WHEN type IN ('earn', 'reverse') THEN points ELSE 0 END) AS earned,
-                    -SUM(CASE WHEN type IN ('redeem', 'restore') THEN points ELSE 0 END) AS redeemed,
-                    MAX(created_at) AS last_at
-                FROM {$table} GROUP BY user_id
-            ) l JOIN {$wpdb->users} u ON u.ID = l.user_id {$where}";
-
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT l.*, u.display_name, u.user_email {$base} ORDER BY {$order}, l.user_id DESC LIMIT %d OFFSET %d",
-            array_merge($args, [$per_page, $offset])
-        ), ARRAY_A);
-        $total = (int) ($args ? $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) {$base}", $args)) : $wpdb->get_var("SELECT COUNT(*) {$base}"));
 
         return [
             'rows'  => array_map(function ($r) {
@@ -367,18 +396,17 @@ class Ledger
         if (!get_option(self::DB_OPTION)) {
             return $empty;
         }
-        $table = self::table();
         $since = gmdate('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS);
         $period = $wpdb->get_row($wpdb->prepare(
             "SELECT
                 COALESCE(SUM(CASE WHEN type IN ('earn', 'reverse') OR (type = 'adjust' AND points > 0) THEN points ELSE 0 END), 0) AS issued,
                 -COALESCE(SUM(CASE WHEN type IN ('redeem', 'restore') THEN points ELSE 0 END), 0) AS redeemed,
                 -COALESCE(SUM(CASE WHEN type = 'expire' THEN points ELSE 0 END), 0) AS expired
-            FROM {$table} WHERE created_at >= %s",
+            FROM {$wpdb->prefix}wiserewards_ledger WHERE created_at >= %s",
             $since
         ), ARRAY_A);
         $now = $wpdb->get_row(
-            "SELECT COALESCE(SUM(b), 0) AS outstanding, COUNT(*) AS members FROM (SELECT SUM(points) AS b FROM {$table} GROUP BY user_id) t WHERE b > 0",
+            "SELECT COALESCE(SUM(b), 0) AS outstanding, COUNT(*) AS members FROM (SELECT SUM(points) AS b FROM {$wpdb->prefix}wiserewards_ledger GROUP BY user_id) t WHERE b > 0",
             ARRAY_A
         );
         return [

@@ -1,0 +1,649 @@
+/* ==========================================================================
+   General Admin & Page Styles
+   ========================================================================== */
+
+#wise-discount-manager-page .postbox .hndle {
+  cursor: pointer;
+}
+
+#wise-discount-manager-page .postbox .inside {
+  margin: 0;
+  padding: 0;
+}
+
+/* ==========================================================================
+   Switch Component
+   ========================================================================== */
+
+.wise-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  vertical-align: middle;
+}
+
+.wise-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.wise-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  transition: .4s;
+}
+
+.wise-slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  transition: .4s;
+}
+
+input:checked+.wise-slider {
+  background-color: #2271b1;
+}
+
+input:focus+.wise-slider {
+  box-shadow: 0 0 1px #2271b1;
+}
+
+input:checked+.wise-slider:before {
+  transform: translateX(20px);
+}
+
+.wise-slider.wise-round {
+  border-radius: 34px;
+}
+
+.wise-slider.wise-round:before {
+  border-radius: 50%;
+}
+
+/* ==========================================================================
+   Modal Styles
+   ========================================================================== */
+
+#wise-discount-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.75);
+  z-index: 100000;
+}
+
+#wise-discount-modal-wrap {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: #f0f0f1;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  z-index: 100001;
+  width: 90%;
+  max-width: 750px;
+  overflow: hidden;
+}
+
+#wise-discount-modal-header {
+  padding: 15px 25px;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #fff;
+}
+
+#wise-discount-modal-header h2 {
+  margin: 0;
+  font-size: 1.2em;
+  color: #1d2327;
+}
+
+#wise-discount-modal-content {
+  padding: 25px;
+  display: flex;
+  gap: 25px;
+  background-color: #f9f9f9;
+}
+
+#wise-discount-modal-footer {
+  padding: 15px 25px;
+  border-top: 1px solid #ddd;
+  text-align: right;
+  background: #fff;
+}
+
+.wise-modal-close {
+  border: none;
+  background: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: #666;
+  padding: 0;
+  line-height: 1;
+}
+
+.wise-modal-close:hover {
+  color: #000;
+}
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+  width: 65%;
+}
+
+.template-item {
+  border: 1px solid #ddd;
+  padding: 20px 15px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+  background: #fff;
+  transition: all 0.2s ease-in-out;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.template-item .dashicons {
+  font-size: 28px;
+  margin-bottom: 10px;
+  color: #2271b1;
+}
+
+.template-item:hover {
+  border-color: #007cba;
+  transform: translateY(-3px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.template-item.selected {
+  border-color: #007cba;
+  box-shadow: 0 0 0 3px #007cba;
+  background-color: #f0f8ff;
+}
+
+.template-item h4 {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+  color: #333;
+}
+
+.template-preview {
+  width: 35%;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 20px;
+}
+
+.template-preview h4 {
+  margin-top: 0;
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eee;
+  font-size: 1em;
+  color: #1d2327;
+}
+
+#template-examples {
+  font-size: 0.9em;
+  line-height: 1.6;
+  color: #555;
+}
+
+#template-examples p {
+  margin-top: 0;
+}
+
+
+/* ==========================================================================
+   Admin Table & Priority Sorting
+   ========================================================================== */
+
+.column-priority {
+  width: 40px;
+  text-align: center;
+  vertical-align: middle !important;
+}
+
+.wise-priority-handle {
+  cursor: move;
+  color: #888;
+}
+
+.wise-priority-value {
+  font-size: 10px;
+  display: block;
+  color: #aaa;
+}
+
+.wp-list-table .ui-sortable-placeholder,
+.wp-list-table .ui-sortable-helper {
+  background-color: #f0f6fc !important;
+  display: table-row;
+}
+
+.wp-list-table .ui-sortable-helper td {
+  border-top: 1px dashed #2271b1;
+  border-bottom: 1px dashed #2271b1;
+}
+
+/* ==========================================================================
+   Form Wrapper & Layout
+   ========================================================================== */
+
+.wise-edit-form-row td {
+  padding: 0 !important;
+  border-top: 0 !important;
+}
+
+#wise-new-form-container .postbox,
+.wise-edit-form-row .postbox {
+  margin-bottom: 20px;
+  border: 1px solid #c3c4c7;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .04);
+}
+
+.wise-edit-form-row .postbox {
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+}
+
+.wise-form-section {
+  padding: 10px 20px 20px;
+  border-bottom: 1px solid #ddd;
+}
+
+.wise-form-section:last-of-type {
+  border-bottom: none;
+}
+
+.wise-form-section h4 {
+  font-size: 1em;
+  margin: 15px 0 10px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid #eee;
+}
+
+.wise-form-footer {
+  padding: 15px 20px;
+  background: #f5f5f5;
+  border-top: 1px solid #ddd;
+  text-align: right;
+  margin-top: -1px;
+}
+
+/* ==========================================================================
+   Form Fields & Inputs
+   ========================================================================== */
+
+.wise-discount-form .form-table {
+  margin-top: 0;
+}
+
+.wise-discount-form .form-table th {
+  width: 220px;
+  padding: 15px 10px 15px 0;
+  vertical-align: top;
+  text-align: left;
+  font-weight: 600;
+  position: relative;
+}
+
+/* Position labels and tooltips in a consistent alignment */
+.wise-discount-form .form-table th label,
+.wise-discount-form .form-table th > *:not(.wise-tooltip-container) {
+  display: inline-block;
+  max-width: 175px;
+}
+
+/* Align all tooltips at exactly 185px from left edge */
+.wise-discount-form .form-table th .wise-tooltip-container {
+  position: absolute;
+  left: 185px;
+  margin-left: 0;
+  display: inline-block;
+}
+
+.wise-discount-form .form-table td {
+  padding: 10px 10px 10px 0;
+  line-height: 1.5;
+}
+
+.wise-discount-form .form-table td fieldset {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+
+.wise-discount-form .form-table td label {
+  display: inline-block;
+  margin-right: 15px;
+  margin-bottom: 8px;
+}
+
+.wise-discount-form .form-table td label input {
+  margin-right: 5px;
+}
+
+/* WordPress core gives fieldset labels "margin: .35em 0 .5em !important", which runs radio choices together */
+.wise-discount-form .form-table td fieldset > label {
+  margin: 0 22px 8px 0 !important;
+}
+
+.wise-discount-form .regular-text,
+.wise-discount-form .large-text {
+  width: 100%;
+  max-width: 400px;
+}
+
+.wise-discount-form .small-text {
+  width: 80px;
+}
+
+.wise-discount-form .form-table td .description {
+  color: #646970;
+  font-style: italic;
+  display: block;
+  margin-top: 4px;
+}
+
+.wise-discount-form .select2-container {
+  width: 100% !important;
+  max-width: 400px;
+}
+
+.wise-amount-indicator {
+  display: inline-block;
+  margin-left: 5px;
+  font-weight: bold;
+  color: #555;
+}
+
+.wise-child-field {
+  margin-top: 12px;
+  padding-left: 15px;
+  border-left: 3px solid #f0f0f1;
+  display: none;
+}
+
+.wise-child-field .regular-text {
+  margin-left: 10px;
+}
+
+/* ==========================================================================
+   Frontend Styles
+   ========================================================================== */
+
+.wise-discount-notice-wrapper {
+  margin-bottom: 1.5em;
+}
+
+.wise-discount-notice-wrapper .wise-discount-product-notice:not(:first-child) {
+  margin-top: 1em;
+}
+
+.wise-discount-product-notice {
+  border-left-width: 4px;
+  margin-bottom: 1em;
+}
+
+
+span.onsale.wise-custom-badge {
+  position: absolute;
+  top: 0.5em;
+  left: 0.5em;
+  margin: 0;
+  padding: 0.2em 0.6em;
+  background: #2271b1;
+  color: white;
+  font-size: 0.857em;
+  line-height: 1.5;
+  border-radius: 3px;
+  z-index: 9;
+}
+
+/* ==========================================================================
+   Rich Text Editor Styles
+   ========================================================================== */
+
+.wise-rich-editor-container {
+  max-width: 600px;
+}
+
+.wise-rich-editor {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 13px;
+}
+
+.wise-html-buttons {
+  border: 1px solid #ddd;
+  background: #f9f9f9;
+  padding: 8px;
+  border-radius: 3px 3px 0 0;
+}
+
+.wise-html-buttons+.wise-rich-editor {
+  border-top: none;
+  border-radius: 0 0 3px 3px;
+}
+
+.wise-html-buttons .button {
+  margin-right: 5px;
+  margin-bottom: 5px;
+  font-size: 11px;
+  padding: 2px 8px;
+  height: auto;
+  line-height: 1.4;
+}
+
+/* ==========================================================================
+   WooCommerce-style Help Tooltips
+   ========================================================================== */
+
+.woocommerce-help-tip {
+  color: #666;
+  display: inline-block;
+  font-size: 1.1em;
+  font-style: normal;
+  height: 16px;
+  line-height: 16px;
+  position: relative;
+  vertical-align: middle;
+  width: 16px;
+  cursor: help;
+  text-decoration: none;
+  margin-left: 0;
+}
+
+.woocommerce-help-tip::after {
+  font-family: "Dashicons";
+  speak: never;
+  font-weight: 400;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  content: "\f223";
+  cursor: help;
+  color: #999;
+  font-size: 16px;
+}
+
+.woocommerce-help-tip:hover::after {
+  color: #2271b1;
+}
+
+/* Tooltip container */
+.wise-tooltip-container {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Tooltip text */
+.wise-tooltip-container .wise-tooltip-text {
+  visibility: hidden;
+  width: 280px;
+  background-color: #333;
+  color: #fff;
+  text-align: left;
+  border-radius: 4px;
+  padding: 10px 12px;
+  position: absolute;
+  z-index: 10000;
+  bottom: 125%;
+  left: 50%;
+  margin-left: -140px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: normal;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  white-space: normal;
+}
+
+/* Tooltip arrow */
+.wise-tooltip-container .wise-tooltip-text::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border-width: 6px;
+  border-style: solid;
+  border-color: #333 transparent transparent transparent;
+}
+
+/* Show tooltip on hover */
+.wise-tooltip-container:hover .wise-tooltip-text {
+  visibility: visible;
+  opacity: 1;
+}
+/* =================================================================
+ * WiseCampaign header, matching the other module dashboards
+ * ================================================================= */
+.wisecampaign_page_wisecampaign_discount_manager #wpcontent {
+    padding-left: 0;
+}
+
+.wisecampaign_page_wisecampaign_discount_manager #wise-discount-manager-page {
+    margin: 20px 24px 0;
+}
+
+.wise-dm-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 24px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.wise-dm-header__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.wise-dm-header__brand img {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    object-fit: contain;
+}
+
+.wise-dm-header__name {
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.wise-dm-header__divider {
+    width: 1px;
+    height: 24px;
+    margin: 0 8px;
+    background: #e2e8f0;
+}
+
+.wise-dm-header__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.wise-dm-header__chip .dashicons {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+}
+
+.wise-dm-header__add {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 12px;
+    background: #0f172a;
+    box-shadow: 0 10px 15px -3px #e2e8f0;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.wise-dm-header__add:hover,
+.wise-dm-header__add:focus {
+    background: #1e293b;
+    color: #ffffff;
+}
+
+.wise-dm-header__add .dashicons {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+}
+
+@media (max-width: 782px) {
+    .wise-dm-header {
+        flex-wrap: wrap;
+        padding: 12px 16px;
+    }
+
+    .wise-dm-header__divider {
+        display: none;
+    }
+}
+

@@ -1,23 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Crown, Minus, Plus, Search, Sparkles, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Minus, Plus, Search, X } from 'lucide-react';
 
-export const PRICING_URL = 'https://wisemattic.com/wisecampaign/pricing';
-
-export const ProPill = ({ small = false }) => (
-    <span className={`${small ? 'text-[7px] px-1 py-0.5' : 'text-[8px] px-1.5 py-0.5'} font-black uppercase tracking-wider bg-amber-100 text-amber-600 rounded shrink-0`}>
-        PRO
-    </span>
-);
-
-export const SectionTitle = ({ children, pro = false, aside = null }) => (
+export const SectionTitle = ({ children, aside = null }) => (
     <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
             <h3 className="m-0 text-sm font-black text-[#0F172A] tracking-tight">{children}</h3>
-            {pro && (
-                <span className="px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider rounded shadow-sm" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                    PRO
-                </span>
-            )}
         </div>
         {aside}
     </div>
@@ -53,14 +40,13 @@ export const Toggle = ({ on, onClick, label, disabled = false }) => (
 );
 
 // A bordered row with a title, optional description and a switch on the right.
-export const ToggleRow = ({ title, desc, icon, on, onClick, pro = false, locked = false }) => (
+export const ToggleRow = ({ title, desc, icon, on, onClick }) => (
     <div className="flex items-center justify-between gap-3 p-3 border border-solid border-slate-200 rounded-lg">
         <div className="flex items-center gap-2.5 min-w-0">
             {icon && <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg shrink-0">{icon}</div>}
             <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[#0F172A]">
                     {title}
-                    {pro && locked && <ProPill small />}
                 </div>
                 {desc && <div className="text-[10px] font-medium text-slate-400">{desc}</div>}
             </div>
@@ -153,7 +139,7 @@ export const TextArea = ({ id, value, onChange, rows = 3, placeholder }) => (
     />
 );
 
-export const OptionCard = ({ selected, locked = false, disabled = false, onClick, children, className = '' }) => (
+export const OptionCard = ({ selected, disabled = false, onClick, children, className = '' }) => (
     <button
         type="button"
         onClick={onClick}
@@ -164,7 +150,7 @@ export const OptionCard = ({ selected, locked = false, disabled = false, onClick
                 ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed'
                 : selected
                     ? 'border-blue-600 bg-blue-50/50 text-blue-600 shadow-sm font-black cursor-pointer'
-                    : `border-slate-200 bg-white text-slate-600 cursor-pointer ${locked ? 'hover:border-amber-300' : 'hover:border-slate-300'}`
+                    : 'border-slate-200 bg-white text-slate-600 cursor-pointer hover:border-slate-300'
         } ${className}`}
     >
         {children}
@@ -260,36 +246,6 @@ const ModalShell = ({ children }) => (
             {children}
         </div>
     </div>
-);
-
-export const ProModal = ({ reason, onClose }) => (
-    <ModalShell>
-        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-amber-200" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-            <Crown size={32} />
-        </div>
-        <h2 className="m-0 text-2xl font-black text-[#0F172A] tracking-tight mb-2">Unlock Pro Feature</h2>
-        <p className="m-0 text-slate-500 text-sm font-medium leading-relaxed mb-8">{reason}</p>
-        <div className="flex gap-3 w-full">
-            <button
-                type="button"
-                onClick={onClose}
-                className="flex-1 px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition-all active:scale-95 border border-solid border-slate-200/60"
-            >
-                Cancel
-            </button>
-            <a
-                href={PRICING_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={onClose}
-                className="flex-1 px-5 py-3 font-bold text-sm rounded-xl shadow-lg shadow-amber-200 transition-all active:scale-95 flex items-center justify-center gap-2 no-underline"
-                style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}
-            >
-                <span className="font-bold whitespace-nowrap" style={{ color: '#FFFFFF' }}>Upgrade Now</span>
-                <Sparkles size={16} style={{ color: '#FFFFFF' }} />
-            </a>
-        </div>
-    </ModalShell>
 );
 
 export const ConfirmModal = ({ title, message, confirmLabel, onConfirm, onClose, busy = false }) => (

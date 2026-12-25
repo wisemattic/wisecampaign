@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     AlertCircle,
     CheckCircle2,
-    Crown,
     ExternalLink,
     LayoutGrid,
     Loader2,
@@ -13,7 +12,6 @@ import {
     Save,
     ShoppingBag,
     Smartphone,
-    Sparkles,
     Store,
     X,
     Zap,
@@ -32,7 +30,6 @@ import {
 } from './options.js';
 import PerformanceCard from '../../shared/PerformanceCard.jsx';
 
-const PRICING_URL = 'https://wisemattic.com/wisecampaign/pricing';
 const FEATURE_REQUEST_URL = 'https://wisecampaign.canny.io/feature-requests';
 const DISPLAY_LOCATIONS = ['single_product', 'shop_page'];
 
@@ -45,23 +42,10 @@ const apiHeaders = (json = false) => {
     };
 };
 
-const ProPill = ({ small = false }) => (
-    <span
-        className={`${small ? 'text-[7px] px-1 py-0.5' : 'text-[8px] px-1.5 py-0.5'} font-black uppercase tracking-wider bg-amber-100 text-amber-600 rounded shrink-0`}
-    >
-        PRO
-    </span>
-);
-
-const SectionTitle = ({ children, pro = false, aside = null }) => (
+const SectionTitle = ({ children, aside = null }) => (
     <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
             <h3 className="m-0 text-sm font-black text-[#0F172A] tracking-tight">{children}</h3>
-            {pro && (
-                <span className="px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider rounded shadow-sm" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                    PRO
-                </span>
-            )}
         </div>
         {aside}
     </div>
@@ -109,7 +93,7 @@ const ColorRow = ({ label, value, onChange }) => (
     </div>
 );
 
-const OptionCard = ({ selected, locked, onClick, children, className = '' }) => (
+const OptionCard = ({ selected, onClick, children, className = '' }) => (
     <button
         type="button"
         onClick={onClick}
@@ -117,7 +101,7 @@ const OptionCard = ({ selected, locked, onClick, children, className = '' }) => 
         className={`py-2 px-2.5 text-xs font-bold rounded-lg border border-solid transition-all flex items-center justify-between text-left cursor-pointer ${
             selected
                 ? 'border-blue-600 bg-blue-50/50 text-blue-600 shadow-sm font-black'
-                : `border-slate-200 bg-white text-slate-600 ${locked ? 'hover:border-amber-300' : 'hover:border-slate-300'}`
+                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
         } ${className}`}
     >
         {children}
@@ -186,6 +170,8 @@ export default function App() {
     const [savedSnapshot, setSavedSnapshot] = useState(JSON.stringify(DEFAULT_SETTINGS));
     const [pages, setPages] = useState([]);
     const [icons, setIcons] = useState({});
+    // Options wiseCampaign Pro adds, per setting (templates, icons, animations, hover effects, placements)
+    const [addonOptions, setAddonOptions] = useState({});
     const [isPro, setIsPro] = useState(!!window.wiseModuleData?.pro?.isActive);
     const [status, setStatus] = useState('loading'); // loading | ready | error
     const [isSaving, setIsSaving] = useState(false);
@@ -193,7 +179,6 @@ export default function App() {
     const [device, setDevice] = useState('desktop');
     const [activeTab, setActiveTab] = useState('design');
     const [previewPage, setPreviewPage] = useState('product');
-    const [proModalReason, setProModalReason] = useState(null);
 
     const closeToast = useCallback(() => setToast(null), []);
     const isDirty = status === 'ready' && JSON.stringify(settings) !== savedSnapshot;
@@ -213,6 +198,7 @@ export default function App() {
             setSavedSnapshot(JSON.stringify(loaded));
             setPages(data.pages || []);
             setIcons(data.icons || {});
+            setAddonOptions(data.addonOptions || {});
             setIsPro(!!data.isPro);
             setStatus('ready');
         } catch (e) {
@@ -262,14 +248,12 @@ export default function App() {
 
     const update = (key, value) => setSettings((prev) => ({ ...prev, [key]: value }));
 
-    // Opens the upgrade dialog and returns true when the option needs PRO.
-    const requirePro = (needsPro, reason) => {
-        if (needsPro && !isPro) {
-            setProModalReason(reason);
-            return true;
-        }
-        return false;
-    };
+    // Each setting's default is free; the other choices exist only when wiseCampaign Pro adds them.
+    // A setting with no other choice isn't shown.
+    const hasOption = (key, id) => id === DEFAULT_SETTINGS[key] || (addonOptions[key] || []).includes(id);
+    const hasChoices = (key) => (addonOptions[key] || []).length > 0;
+    const choices = (key, list) => list.filter((o) => hasOption(key, o.id));
+    const tabs = ['design', ...(hasChoices('dc_button_animation') || hasChoices('dc_button_hover') ? ['animation'] : []), 'settings'];
 
     const toggleEnabled = async () => {
         const previous = settings;
@@ -288,17 +272,16 @@ export default function App() {
         update('dc_display_on', DISPLAY_LOCATIONS.filter((l) => next.includes(l)));
     };
 
-    // What the storefront actually shows: PRO options fall back to defaults without a license.
+    // What the storefront actually shows: a choice whose add-on is missing falls back to the default.
     const effective = useMemo(() => {
-        if (isPro) {
-            return settings;
-        }
         const out = { ...settings };
         PRO_KEYS.forEach((key) => {
-            out[key] = DEFAULT_SETTINGS[key];
+            if (!hasOption(key, settings[key])) {
+                out[key] = DEFAULT_SETTINGS[key];
+            }
         });
         return out;
-    }, [settings, isPro]);
+    }, [settings, addonOptions]);
 
     const redirectIsKnown = ['checkout', 'cart', 'custom'].includes(settings.dc_redirect_to) || pages.some((p) => p.url === settings.dc_redirect_to);
 
@@ -331,38 +314,6 @@ export default function App() {
 
     return (
         <div className="flex flex-col h-[calc(100vh-32px)] bg-[#F8FAFC] text-[#1E293B] font-sans overflow-hidden">
-            {/* Pro Upgrade Modal */}
-            {proModalReason && (
-                <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-slate-900/60 backdrop-blur-md wdc-fade-in p-4">
-                    <div className="bg-white w-full max-w-sm rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] overflow-hidden p-8 flex flex-col items-center text-center border border-solid border-slate-100">
-                        <div className="w-16 h-16 rounded-2xl text-white flex items-center justify-center mb-6 shadow-lg shadow-amber-200" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                            <Crown size={32} />
-                        </div>
-                        <h2 className="m-0 text-2xl font-black text-[#0F172A] tracking-tight mb-2">Unlock Pro Feature</h2>
-                        <p className="m-0 text-slate-500 text-sm font-medium leading-relaxed mb-8">{proModalReason}</p>
-                        <div className="flex gap-3 w-full">
-                            <button
-                                type="button"
-                                onClick={() => setProModalReason(null)}
-                                className="flex-1 px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition-all active:scale-95 border border-solid border-slate-200/60"
-                            >
-                                Cancel
-                            </button>
-                            <a
-                                href={PRICING_URL}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => setProModalReason(null)}
-                                className="flex-1 px-5 py-3 font-bold text-sm rounded-xl shadow-lg shadow-amber-200 transition-all active:scale-95 flex items-center justify-center gap-2 no-underline"
-                                style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}
-                            >
-                                <span className="font-bold whitespace-nowrap" style={{ color: '#FFFFFF' }}>Upgrade Now</span>
-                                <Sparkles size={16} style={{ color: '#FFFFFF' }} />
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            )}
 
             {/* Top Header */}
             <header className="pt-3 pb-3 bg-white border-0 border-b border-solid border-slate-200 flex items-center justify-between px-6 shrink-0 relative z-20 shadow-sm">
@@ -407,17 +358,6 @@ export default function App() {
                 </div>
 
                 <div className="flex items-center gap-4">
-                    {!isPro && (
-                        <a
-                            href={PRICING_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold no-underline shadow-sm"
-                            style={{ backgroundColor: '#FEF3C7', color: '#B45309' }}
-                        >
-                            <Crown size={14} /> Upgrade to PRO
-                        </a>
-                    )}
                     {isDirty && (
                         <span className="flex items-center gap-1.5 text-xs font-bold text-amber-600">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -469,7 +409,7 @@ export default function App() {
                         {/* Navigation Tabs */}
                         <div className="px-4 pt-4 pb-2">
                             <div className="flex bg-slate-100 p-1 rounded-md">
-                                {['design', 'animation', 'settings'].map((tab) => (
+                                {tabs.map((tab) => (
                                     <button
                                         key={tab}
                                         type="button"
@@ -524,109 +464,96 @@ export default function App() {
                                         </div>
                                     </section>
 
-                                    {/* Templates */}
-                                    <section className="space-y-2">
-                                        <SectionTitle pro={!isPro}>Button Template</SectionTitle>
-                                        <div className="grid grid-cols-2 gap-2">
-                                            {TEMPLATES.map((tpl) => {
-                                                const locked = tpl.pro && !isPro;
-                                                const selected = effective.dc_button_template === tpl.id;
-                                                return (
-                                                    <button
-                                                        key={tpl.id}
-                                                        type="button"
-                                                        aria-pressed={selected}
-                                                        onClick={() => {
-                                                            if (requirePro(tpl.pro, 'Button templates require a wiseCampaign Pro license.')) return;
-                                                            update('dc_button_template', tpl.id);
-                                                        }}
-                                                        className={`p-2 rounded-lg border border-solid transition-all text-left ${
-                                                            selected ? 'border-blue-600 bg-blue-50/50 shadow-sm' : `border-slate-200 bg-white ${locked ? 'hover:border-amber-300' : 'hover:border-slate-300'}`
-                                                        }`}
-                                                    >
-                                                        <div className={`h-14 rounded-md bg-slate-50 flex items-center justify-center overflow-hidden px-2 ${locked ? 'opacity-70' : ''}`}>
-                                                            <BuyNowButton button={sampleButton} icons={icons} template={tpl.id} animation="none" hover="none" className="wdc-sample-btn" />
-                                                        </div>
-                                                        <div className="flex items-center justify-between mt-1.5">
-                                                            <span className={`text-xs font-bold ${selected ? 'text-blue-600' : 'text-slate-600'}`}>{tpl.label}</span>
-                                                            {locked && <ProPill small />}
-                                                        </div>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </section>
-
-                                    {/* Icon */}
-                                    <section className="space-y-2">
-                                        <SectionTitle pro={!isPro}>Button Icon</SectionTitle>
-                                        <div className="grid grid-cols-3 gap-1.5">
-                                            {ICONS.map((icon) => {
-                                                const locked = icon.id !== 'none' && !isPro;
-                                                return (
-                                                    <OptionCard
-                                                        key={icon.id}
-                                                        selected={effective.dc_button_icon === icon.id}
-                                                        locked={locked}
-                                                        className="!flex-col !justify-center gap-1 py-2.5 relative"
-                                                        onClick={() => {
-                                                            if (requirePro(locked, 'Custom button icons require a wiseCampaign Pro license.')) return;
-                                                            update('dc_button_icon', icon.id);
-                                                        }}
-                                                    >
-                                                        {icon.id === 'none' ? (
-                                                            <X size={16} className="text-slate-400" />
-                                                        ) : (
-                                                            <span className="w-4 h-4 inline-flex [&>svg]:w-4 [&>svg]:h-4" dangerouslySetInnerHTML={{ __html: icons[icon.id] || '' }} />
-                                                        )}
-                                                        <span className="text-[11px]">{icon.label}</span>
-                                                        {locked && <span className="absolute top-1 right-1"><ProPill small /></span>}
-                                                    </OptionCard>
-                                                );
-                                            })}
-                                        </div>
-                                        <div className={`space-y-1.5 pt-1 ${effective.dc_button_icon === 'none' ? 'opacity-40 pointer-events-none' : ''}`}>
-                                            <FieldLabel>Icon Position</FieldLabel>
-                                            <div className="flex bg-slate-100 p-0.5 rounded-lg border border-solid border-slate-200/50">
-                                                {['left', 'right'].map((pos) => (
-                                                    <button
-                                                        key={pos}
-                                                        type="button"
-                                                        onClick={() => update('dc_icon_position', pos)}
-                                                        className={`flex-1 py-1 text-[10px] font-black rounded-md transition-all capitalize ${settings.dc_icon_position === pos ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
-                                                    >
-                                                        {pos}
-                                                    </button>
-                                                ))}
+                                    {/* Templates (wiseCampaign Pro adds the choices) */}
+                                    {hasChoices('dc_button_template') && (
+                                        <section className="space-y-2">
+                                            <SectionTitle>Button Template</SectionTitle>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                {choices('dc_button_template', TEMPLATES).map((tpl) => {
+                                                    const selected = effective.dc_button_template === tpl.id;
+                                                    return (
+                                                        <button
+                                                            key={tpl.id}
+                                                            type="button"
+                                                            aria-pressed={selected}
+                                                            onClick={() => update('dc_button_template', tpl.id)}
+                                                            className={`p-2 rounded-lg border border-solid transition-all text-left ${
+                                                                selected ? 'border-blue-600 bg-blue-50/50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'
+                                                            }`}
+                                                        >
+                                                            <div className="h-14 rounded-md bg-slate-50 flex items-center justify-center overflow-hidden px-2">
+                                                                <BuyNowButton button={sampleButton} icons={icons} template={tpl.id} animation="none" hover="none" className="wdc-sample-btn" />
+                                                            </div>
+                                                            <div className="flex items-center justify-between mt-1.5">
+                                                                <span className={`text-xs font-bold ${selected ? 'text-blue-600' : 'text-slate-600'}`}>{tpl.label}</span>
+                                                            </div>
+                                                        </button>
+                                                    );
+                                                })}
                                             </div>
-                                        </div>
-                                    </section>
+                                        </section>
+                                    )}
+
+                                    {/* Icon (wiseCampaign Pro adds the icons) */}
+                                    {hasChoices('dc_button_icon') && (
+                                        <section className="space-y-2">
+                                            <SectionTitle>Button Icon</SectionTitle>
+                                            <div className="grid grid-cols-3 gap-1.5">
+                                                {choices('dc_button_icon', ICONS).map((icon) => {
+                                                    return (
+                                                        <OptionCard
+                                                            key={icon.id}
+                                                            selected={effective.dc_button_icon === icon.id}
+                                                            className="!flex-col !justify-center gap-1 py-2.5 relative"
+                                                            onClick={() => update('dc_button_icon', icon.id)}
+                                                        >
+                                                            {icon.id === 'none' ? (
+                                                                <X size={16} className="text-slate-400" />
+                                                            ) : (
+                                                                <span className="w-4 h-4 inline-flex [&>svg]:w-4 [&>svg]:h-4" dangerouslySetInnerHTML={{ __html: icons[icon.id] || '' }} />
+                                                            )}
+                                                            <span className="text-[11px]">{icon.label}</span>
+                                                        </OptionCard>
+                                                    );
+                                                })}
+                                            </div>
+                                            <div className={`space-y-1.5 pt-1 ${effective.dc_button_icon === 'none' ? 'opacity-40 pointer-events-none' : ''}`}>
+                                                <FieldLabel>Icon Position</FieldLabel>
+                                                <div className="flex bg-slate-100 p-0.5 rounded-lg border border-solid border-slate-200/50">
+                                                    {['left', 'right'].map((pos) => (
+                                                        <button
+                                                            key={pos}
+                                                            type="button"
+                                                            onClick={() => update('dc_icon_position', pos)}
+                                                            className={`flex-1 py-1 text-[10px] font-black rounded-md transition-all capitalize ${settings.dc_icon_position === pos ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+                                                        >
+                                                            {pos}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </section>
+                                    )}
                                 </div>
                             )}
 
                             {activeTab === 'animation' && (
                                 <div className="space-y-6 wdc-fade-in">
                                     <section className="space-y-2">
-                                        <SectionTitle pro={!isPro}>Attention Animation</SectionTitle>
+                                        <SectionTitle>Attention Animation</SectionTitle>
                                         <p className="m-0 text-[11px] text-slate-400 font-medium leading-relaxed">Loops on the button to catch the shopper's eye.</p>
                                         <div className="grid grid-cols-2 gap-1.5">
-                                            {ANIMATIONS.map((anim) => {
-                                                const locked = anim.id !== 'none' && !isPro;
+                                            {choices('dc_button_animation', ANIMATIONS).map((anim) => {
                                                 return (
                                                     <OptionCard
                                                         key={anim.id}
                                                         selected={effective.dc_button_animation === anim.id}
-                                                        locked={locked}
-                                                        onClick={() => {
-                                                            if (requirePro(locked, 'Attention animations require a wiseCampaign Pro license.')) return;
-                                                            update('dc_button_animation', anim.id);
-                                                        }}
+                                                        onClick={() => update('dc_button_animation', anim.id)}
                                                     >
                                                         <div className="flex items-center gap-1.5 truncate">
                                                             <span className="text-sm">{anim.icon}</span>
                                                             <span className="truncate">{anim.label}</span>
                                                         </div>
-                                                        {locked && <ProPill small />}
                                                     </OptionCard>
                                                 );
                                             })}
@@ -636,26 +563,20 @@ export default function App() {
                                     <div className="h-[1px] bg-slate-100" />
 
                                     <section className="space-y-2">
-                                        <SectionTitle pro={!isPro}>Hover Effect</SectionTitle>
+                                        <SectionTitle>Hover Effect</SectionTitle>
                                         <p className="m-0 text-[11px] text-slate-400 font-medium leading-relaxed">Plays when the shopper points at the button. The attention animation stops while it plays.</p>
                                         <div className="grid grid-cols-2 gap-1.5">
-                                            {HOVER_EFFECTS.map((effect) => {
-                                                const locked = effect.id !== 'none' && !isPro;
+                                            {choices('dc_button_hover', HOVER_EFFECTS).map((effect) => {
                                                 return (
                                                     <OptionCard
                                                         key={effect.id}
                                                         selected={effective.dc_button_hover === effect.id}
-                                                        locked={locked}
-                                                        onClick={() => {
-                                                            if (requirePro(locked, 'Hover effects require a wiseCampaign Pro license.')) return;
-                                                            update('dc_button_hover', effect.id);
-                                                        }}
+                                                        onClick={() => update('dc_button_hover', effect.id)}
                                                     >
                                                         <div className="flex items-center gap-1.5 truncate">
                                                             <span className="text-sm">{effect.icon}</span>
                                                             <span className="truncate">{effect.label}</span>
                                                         </div>
-                                                        {locked && <ProPill small />}
                                                     </OptionCard>
                                                 );
                                             })}
@@ -691,34 +612,30 @@ export default function App() {
                                         ))}
                                     </section>
 
-                                    <section className="space-y-2">
-                                        <SectionTitle pro={!isPro}>Product Page Placement</SectionTitle>
-                                        <div className="space-y-1.5">
-                                            {POSITIONS.map((pos) => {
-                                                const locked = pos.pro && !isPro;
-                                                const selected = effective.dc_button_position === pos.id;
-                                                return (
-                                                    <OptionCard
-                                                        key={pos.id}
-                                                        selected={selected}
-                                                        locked={locked}
-                                                        className="w-full gap-3 !justify-start"
-                                                        onClick={() => {
-                                                            if (requirePro(locked, 'Advanced button placement requires a wiseCampaign Pro license.')) return;
-                                                            update('dc_button_position', pos.id);
-                                                        }}
-                                                    >
-                                                        <PlacementDiagram id={pos.id} color={settings.dc_button_color} />
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className="text-xs">{pos.label}</div>
-                                                            <div className={`text-[10px] font-medium ${selected ? 'text-blue-500' : 'text-slate-400'}`}>{pos.desc}</div>
-                                                        </div>
-                                                        {locked && <ProPill small />}
-                                                    </OptionCard>
-                                                );
-                                            })}
-                                        </div>
-                                    </section>
+                                    {hasChoices('dc_button_position') && (
+                                        <section className="space-y-2">
+                                            <SectionTitle>Product Page Placement</SectionTitle>
+                                            <div className="space-y-1.5">
+                                                {choices('dc_button_position', POSITIONS).map((pos) => {
+                                                    const selected = effective.dc_button_position === pos.id;
+                                                    return (
+                                                        <OptionCard
+                                                            key={pos.id}
+                                                            selected={selected}
+                                                            className="w-full gap-3 !justify-start"
+                                                            onClick={() => update('dc_button_position', pos.id)}
+                                                        >
+                                                            <PlacementDiagram id={pos.id} color={settings.dc_button_color} />
+                                                            <div className="flex-1 min-w-0">
+                                                                <div className="text-xs">{pos.label}</div>
+                                                                <div className={`text-[10px] font-medium ${selected ? 'text-blue-500' : 'text-slate-400'}`}>{pos.desc}</div>
+                                                            </div>
+                                                        </OptionCard>
+                                                    );
+                                                })}
+                                            </div>
+                                        </section>
+                                    )}
 
                                     <section className="space-y-2">
                                         <SectionTitle>After Click, Send Shoppers To</SectionTitle>

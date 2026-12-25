@@ -35,7 +35,6 @@ class WiseCart
         $this->load_options();
 
         if ($this->get_option('wc_enable_wisecart') === 'yes') {
-            add_action('wp_head', [$this, 'print_dynamic_styles']);
             add_action('wp_enqueue_scripts', [$this, 'enqueue_frontend_assets']);
             add_action('wp_footer', [$this, 'render_cart_components']);
             add_filter('woocommerce_add_to_cart_fragments', [$this, 'update_cart_fragments']);
@@ -76,6 +75,7 @@ class WiseCart
      */
     private function get_drawer_checkout_gateways()
     {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- wiseCart's own hook, used by wiseCampaign Pro.
         return (array) apply_filters('wisecart_drawer_checkout_gateways', ['cod', 'bacs', 'cheque']);
     }
 
@@ -445,6 +445,7 @@ class WiseCart
     private function get_progress_goals($cart)
     {
         $goals = [];
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- wiseCart's own hook, used by wiseCampaign Pro.
         foreach ((array) apply_filters('wisecart_progress_goals', [], $cart) as $goal) {
             if (!is_array($goal) || empty($goal['id']) || empty($goal['label']) || (float) ($goal['threshold'] ?? 0) <= 0) {
                 continue;
@@ -694,6 +695,7 @@ class WiseCart
                 $free = true;
             }
         }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- wiseCart's own hook, used by wiseCampaign Pro.
         return (bool) apply_filters('wisecart_free_delivery', $free, $cart);
     }
 
@@ -747,7 +749,7 @@ class WiseCart
         <div class="wisecart-totals-list">
             <?php if ($show_subtotal) : ?>
                 <div class="wisecart-line<?php echo $adjusted ? '' : ' is-total'; ?>">
-                    <span><?php esc_html_e('Subtotal', 'woocommerce'); ?></span>
+                    <span><?php esc_html_e('Subtotal', 'wisecampaign'); ?></span>
                     <span><?php wc_cart_totals_subtotal_html(); ?></span>
                 </div>
             <?php endif; ?>
@@ -803,31 +805,28 @@ class WiseCart
         }
     }
 
-    public function print_dynamic_styles()
+    /**
+     * The button and drawer colors from the settings, as CSS variables for includes/css/wisecart.css.
+     */
+    private function get_dynamic_styles()
     {
-        $button_bg = esc_attr($this->get_option('wc_button_background'));
-        $icon_color = esc_attr($this->get_option('wc_icon_color'));
-        $border_radius = esc_attr($this->get_option('wc_border_radius'));
-        $count_bg = esc_attr($this->get_option('wc_count_background'));
-        $count_text = esc_attr($this->get_option('wc_count_text_color'));
-        $checkout_bg = esc_attr($this->get_option('wc_checkout_btn_background'));
-        $checkout_text = esc_attr($this->get_option('wc_checkout_text_color'));
-        $continue_bg = esc_attr($this->get_option('wc_continue_btn_background'));
-        $continue_text = esc_attr($this->get_option('wc_continue_btn_text_color'));
+        // A color (hex, rgb(), hsl(), a name), or nothing
+        $color = function ($key) {
+            $value = trim((string) $this->get_option($key));
+            return preg_match('/^[#a-zA-Z0-9(),.%\s-]{1,64}$/', $value) ? $value : 'initial';
+        };
 
-        $style = ":root {
-            --wc-button-bg: {$button_bg};
-            --wc-icon-color: {$icon_color};
-            --wc-button-radius: {$border_radius}px;
-            --wc-count-bg: {$count_bg};
-            --wc-count-text: {$count_text};
-            --wc-checkout-bg: {$checkout_bg};
-            --wc-checkout-text: {$checkout_text};
-            --wc-continue-bg: {$continue_bg};
-            --wc-continue-text: {$continue_text};
-        }";
-
-        echo "<style id='wisecampaign-wisecart-styles'>{$style}</style>";
+        return ':root {'
+            . '--wc-button-bg: ' . $color('wc_button_background') . ';'
+            . '--wc-icon-color: ' . $color('wc_icon_color') . ';'
+            . '--wc-button-radius: ' . absint($this->get_option('wc_border_radius')) . 'px;'
+            . '--wc-count-bg: ' . $color('wc_count_background') . ';'
+            . '--wc-count-text: ' . $color('wc_count_text_color') . ';'
+            . '--wc-checkout-bg: ' . $color('wc_checkout_btn_background') . ';'
+            . '--wc-checkout-text: ' . $color('wc_checkout_text_color') . ';'
+            . '--wc-continue-bg: ' . $color('wc_continue_btn_background') . ';'
+            . '--wc-continue-text: ' . $color('wc_continue_btn_text_color') . ';'
+            . '}';
     }
 
     public function enqueue_frontend_assets()
@@ -838,6 +837,7 @@ class WiseCart
 
         $version = '3.7.0';
         wp_enqueue_style( 'wisecampaign-wisecart', WISECAMPAIGN_DIR_URL . 'includes/css/wisecart.css', [], $version );
+        wp_add_inline_style( 'wisecampaign-wisecart', $this->get_dynamic_styles() );
         wp_enqueue_script( 'wisecampaign-wisecart', WISECAMPAIGN_DIR_URL . 'includes/js/wisecart.js', [ 'jquery', 'wc-cart-fragments' ], $version, true );
 
         // On the checkout page itself the drawer links to that page
@@ -900,7 +900,9 @@ class WiseCart
         if ($this->get_option('wc_icon_position') !== 'hidden') {
             $this->render_cart_trigger();
         }
-        echo '<div id="wisecart-container" class="wisecart-container">' . $this->get_cart_content_html() . '</div>';
+        echo '<div id="wisecart-container" class="wisecart-container">';
+        $this->render_cart_content();
+        echo '</div>';
         echo '<div class="wisecart-overlay"></div>';
     }
 
@@ -910,24 +912,31 @@ class WiseCart
         $count_visibility_class = $item_count > 0 ? '' : ' wisecart-count-hidden';
         $position_class = 'wisecart-trigger--' . str_replace('_', '-', $this->get_option('wc_icon_position'));
         $style = $this->get_option('wc_button_style');
-        $text = esc_html($this->get_option('wc_button_text'));
         $style_class = 'wisecart-trigger--' . $style;
         // Look and motion of the button; idle animations run only while the cart has items (has-items)
         $look_class = 'wisecart-trigger--design-' . $this->get_option('wc_button_design') . ' wisecart-trigger--anim-' . $this->get_option('wc_button_animation') . ($item_count > 0 ? ' has-items' : '');
         echo '<button class="wisecart-trigger ' . esc_attr($position_class) . ' ' . esc_attr($style_class) . ' ' . esc_attr($look_class) . '" aria-label="' . esc_attr__('Open Cart', 'wisecampaign') . '">';
-        $icon_svg = '<svg class="wisecart-trigger-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
-        $text_span = '<span class="wisecart-trigger-text">' . $text . '</span>';
-        if ($style === 'icon_and_text') {
-            echo $icon_svg . $text_span;
-        } elseif ($style === 'text_only') {
-            echo $text_span;
-        } else {
-            echo $icon_svg;
+        // "icon_and_text" shows both, "text_only" the text, anything else the icon
+        if ($style !== 'text_only') {
+            echo '<svg class="wisecart-trigger-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
+        }
+        if ($style === 'icon_and_text' || $style === 'text_only') {
+            echo '<span class="wisecart-trigger-text">' . esc_html($this->get_option('wc_button_text')) . '</span>';
         }
         echo '<span class="wisecart-trigger-count' . esc_attr($count_visibility_class) . '">' . esc_html($item_count) . '</span></button>';
     }
 
     public function get_cart_content_html()
+    {
+        ob_start();
+        $this->render_cart_content();
+        return ob_get_clean();
+    }
+
+    /**
+     * Prints the drawer content (includes/features/templates/wise-cart-content.php).
+     */
+    public function render_cart_content()
     {
         // Discounts added as fees (for example by Discount Manager) only exist after the totals are calculated.
         if (WC()->cart && !WC()->cart->is_empty() && !did_action('woocommerce_after_calculate_totals')) {
@@ -936,12 +945,10 @@ class WiseCart
         // Goals are worked out again for every render: the cart may have changed since the last one
         $this->goal_state = null;
 
-        ob_start();
         $template_path = WISECAMPAIGN_DIR_PATH . 'includes/features/templates/wise-cart-content.php';
         if (file_exists($template_path)) {
             include($template_path);
         }
-        return ob_get_clean();
     }
 
     public function update_cart_fragments($fragments)
@@ -965,6 +972,7 @@ class WiseCart
     {
         // Order received, Pay for order and other checkout endpoints stay pages; so does the checkout
         // page when the drawer sends shoppers there (?wisecart-page=1)
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks that the flag is present; nothing is saved.
         if ((function_exists('is_wc_endpoint_url') && is_wc_endpoint_url()) || isset($_GET['wisecart-page'])) {
             return;
         }
@@ -1075,7 +1083,7 @@ class WiseCart
             wp_send_json_error( [ 'message' => 'Invalid data provided.' ] );
         }
     
-        $cart_item_key = sanitize_text_field( $_POST['cart_key'] );
+        $cart_item_key = sanitize_text_field( wp_unslash( $_POST['cart_key'] ) );
         $quantity      = absint( $_POST['quantity'] );
     
         // Use WooCommerce to update the quantity

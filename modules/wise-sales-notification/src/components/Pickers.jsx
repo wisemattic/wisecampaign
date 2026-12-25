@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import React from 'react';
 
 const Lines = ({ dark = false, accent = false }) => (
     <div className="flex-1 space-y-1 min-w-0">
@@ -72,82 +71,6 @@ export function CornerSketch({ id, active }) {
                 className={`absolute w-6 h-2 rounded-sm ${active ? 'bg-blue-600' : 'bg-slate-300'}`}
                 style={{ [v]: 5, [h]: 5 }}
             />
-        </div>
-    );
-}
-
-/**
- * Uploaded product photos and logos. Opens the WordPress media library; drag to reorder.
- */
-export function ImageGallery({ images, onChange }) {
-    const [dragIndex, setDragIndex] = useState(null);
-
-    const openLibrary = () => {
-        const media = window.wp?.media;
-        if (!media) return;
-        const frame = media({
-            title: 'Product Photos / Logos',
-            button: { text: 'Use these images' },
-            library: { type: 'image' },
-            multiple: true,
-        });
-        frame.on('select', () => {
-            const added = frame.state().get('selection').toJSON().map((a) => {
-                const sizes = a.sizes || {};
-                return {
-                    id: a.id,
-                    thumb: (sizes.thumbnail || sizes.medium || sizes.full || { url: a.url }).url,
-                    url: (sizes.medium || sizes.full || { url: a.url }).url,
-                };
-            });
-            const known = new Set(images.map((img) => img.id));
-            onChange([...images, ...added.filter((img) => !known.has(img.id))]);
-        });
-        frame.open();
-    };
-
-    const move = (from, to) => {
-        if (from === null || from === to) return;
-        const next = [...images];
-        const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
-        onChange(next);
-    };
-
-    return (
-        <div className="grid grid-cols-4 gap-2">
-            {images.map((img, index) => (
-                <div
-                    key={img.id}
-                    draggable
-                    onDragStart={() => setDragIndex(index)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => {
-                        move(dragIndex, index);
-                        setDragIndex(null);
-                    }}
-                    onDragEnd={() => setDragIndex(null)}
-                    className={`relative aspect-square rounded-lg overflow-hidden border border-solid bg-white cursor-move group ${dragIndex === index ? 'border-blue-400 opacity-50' : 'border-slate-200'}`}
-                >
-                    <img src={img.thumb} alt="" className="w-full h-full object-contain" draggable={false} />
-                    <button
-                        type="button"
-                        onClick={() => onChange(images.filter((i) => i.id !== img.id))}
-                        className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                        aria-label="Remove image"
-                    >
-                        <X size={11} />
-                    </button>
-                </div>
-            ))}
-            <button
-                type="button"
-                onClick={openLibrary}
-                className="aspect-square rounded-lg border-2 border-dashed border-slate-200 hover:border-blue-300 text-slate-400 hover:text-blue-600 flex flex-col items-center justify-center gap-1 transition-colors"
-            >
-                <ImagePlus size={18} />
-                <span className="text-[9px] font-black uppercase tracking-wider">Add</span>
-            </button>
         </div>
     );
 }

@@ -1,13 +1,13 @@
 import React from 'react';
-import { Cake, CalendarClock, Crown, Gift, Hourglass, Megaphone, Plus, ShoppingBag, Star, Store, Trash2, UserPlus, Wallet } from 'lucide-react';
+import { Gift, Hourglass, Megaphone, ShoppingBag, Star, Store, Wallet } from 'lucide-react';
 import { Card, Field, Hint, NumberInput, Notice, TextInput, Toggle, ToggleRow } from './ui.jsx';
-import { UPGRADE_URL, backPercent, exactPoints, label, money, pointsFor } from '../points.jsx';
+import { backPercent, exactPoints, label, money, pointsFor } from '../points.jsx';
 
 export const TABS = [
     { id: 'earn', label: 'Earn' },
     { id: 'redeem', label: 'Redeem' },
     { id: 'display', label: 'Display' },
-    { id: 'boost', label: 'Boost', pro: true },
+    { id: 'boost', label: 'Boost', pro: true }, // wiseCampaign Pro (BoostPanel)
 ];
 
 const Sentence = ({ children }) => <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">{children}</div>;
@@ -51,11 +51,12 @@ const RoundingChoice = ({ s, update, currency }) => {
 };
 
 
-export default function SettingsPanel({ tab, settings, update, isPro, currency, couponsEnabled, accountUrl, onPreview }) {
+export default function SettingsPanel({ tab, settings, update, ext = {}, currency, couponsEnabled, accountUrl, onPreview }) {
     const s = settings;
     const flip = (key) => update(key, !s[key]);
     const symbol = currency?.symbol || '$';
-    const locked = !isPro;
+    // wiseCampaign Pro's options: referral and birthday points (Earn), tiers and campaigns (Boost)
+    const { EarnPanel, BoostPanel } = ext;
 
     if (tab === 'earn') {
         return (
@@ -118,41 +119,7 @@ export default function SettingsPanel({ tab, settings, update, isPro, currency, 
                     </div>
                 </Card>
 
-                <Card
-                    title="Refer a friend"
-                    desc="A link in My Account. The friend gets points when they sign up; you get yours after their first order."
-                    icon={<UserPlus size={14} />}
-                    locked={locked}
-                    upgradeUrl={UPGRADE_URL}
-                    aside={!locked && <Toggle on={s.referralEnabled} onClick={() => flip('referralEnabled')} label="Referrals" />}
-                >
-                    <div className={`space-y-2 ${s.referralEnabled || locked ? '' : 'opacity-40 pointer-events-none'}`}>
-                        <Sentence>
-                            Referrer gets
-                            <NumberInput value={s.referrerPoints} onChange={(v) => update('referrerPoints', v)} suffix={s.pointsLabel} label="Referrer points" />
-                        </Sentence>
-                        <Sentence>
-                            Friend gets
-                            <NumberInput value={s.friendPoints} onChange={(v) => update('friendPoints', v)} suffix={s.pointsLabel} label="Friend points" />
-                        </Sentence>
-                    </div>
-                </Card>
-
-                <Card
-                    title="Birthday"
-                    desc="Customers add their birthday in My Account and get points on the day."
-                    icon={<Cake size={14} />}
-                    locked={locked}
-                    upgradeUrl={UPGRADE_URL}
-                    aside={!locked && <Toggle on={s.birthdayEnabled} onClick={() => flip('birthdayEnabled')} label="Birthday points" />}
-                >
-                    <div className={s.birthdayEnabled || locked ? '' : 'opacity-40 pointer-events-none'}>
-                        <Sentence>
-                            Give
-                            <NumberInput value={s.birthdayPoints} onChange={(v) => update('birthdayPoints', v)} suffix={s.pointsLabel} label="Birthday points" />
-                        </Sentence>
-                    </div>
-                </Card>
+                {EarnPanel && <EarnPanel settings={s} update={update} />}
             </div>
         );
     }
@@ -251,91 +218,13 @@ export default function SettingsPanel({ tab, settings, update, isPro, currency, 
         );
     }
 
-    // Boost (Pro): tiers and campaigns
-    const tiers = s.tiers || [];
-    const campaigns = s.campaigns || [];
-    const setTier = (i, key, value) => update('tiers', tiers.map((t, j) => (j === i ? { ...t, [key]: value } : t)));
-    const setCampaign = (i, key, value) => update('campaigns', campaigns.map((c, j) => (j === i ? { ...c, [key]: value } : c)));
-    const today = new Date().toISOString().slice(0, 10);
-    const inAWeek = new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10);
-
+    // Boost: tiers and campaigns, a tab only with wiseCampaign Pro
+    if (!BoostPanel) {
+        return null;
+    }
     return (
         <div className="space-y-3 wct-fade-in" onFocus={() => onPreview('account')}>
-            <Card
-                title="Tiers"
-                desc="Customers move up by the points they earn and get more points on every purchase."
-                icon={<Crown size={14} />}
-                locked={locked}
-                upgradeUrl={UPGRADE_URL}
-                aside={!locked && <Toggle on={s.tiersEnabled} onClick={() => flip('tiersEnabled')} label="Tiers" />}
-            >
-                <div className={`space-y-2 ${s.tiersEnabled || locked ? '' : 'opacity-40 pointer-events-none'}`}>
-                    {tiers.map((t, i) => (
-                        <div key={i} className="flex items-center gap-1.5">
-                            <div className="flex-1 min-w-0">
-                                <TextInput value={t.name} onChange={(v) => setTier(i, 'name', v)} maxLength={40} placeholder="Tier name" />
-                            </div>
-                            <NumberInput value={i === 0 ? 0 : t.min} disabled={i === 0} onChange={(v) => setTier(i, 'min', v)} suffix="pts+" width="w-16" label={`${t.name} starts at`} />
-                            <NumberInput value={t.multiplier} min={0.1} max={10} step={0.05} onChange={(v) => setTier(i, 'multiplier', v)} suffix="×" width="w-12" label={`${t.name} multiplier`} />
-                            <button type="button" disabled={tiers.length <= 1} onClick={() => update('tiers', tiers.filter((_, j) => j !== i))} className="p-1.5 rounded-md text-slate-300 hover:text-rose-500 disabled:opacity-30" aria-label={`Remove ${t.name}`}>
-                                <Trash2 size={14} />
-                            </button>
-                        </div>
-                    ))}
-                    {tiers.length < 10 && (
-                        <button
-                            type="button"
-                            onClick={() => update('tiers', [...tiers, { name: `Tier ${tiers.length + 1}`, min: (tiers[tiers.length - 1]?.min || 0) + 1000, multiplier: 1 }])}
-                            className="flex items-center gap-1.5 text-xs font-bold text-blue-600"
-                        >
-                            <Plus size={13} /> Add a tier
-                        </button>
-                    )}
-                    <Hint>Every point a customer earns counts toward their tier (points you add by hand don't); refunds take theirs back. A 1.5× tier gets {label(s, 15)} where others get {label(s, 10)}.</Hint>
-                </div>
-            </Card>
-
-            <Card
-                title="Campaigns"
-                desc="Extra points between two dates, such as a double points weekend."
-                icon={<CalendarClock size={14} />}
-                locked={locked}
-                upgradeUrl={UPGRADE_URL}
-            >
-                <div className="space-y-2">
-                    {campaigns.length === 0 && <Hint>No campaigns yet.</Hint>}
-                    {campaigns.map((c, i) => (
-                        <div key={c.id || i} className="p-3 rounded-lg border border-solid border-slate-200 space-y-2">
-                            <div className="flex items-center gap-1.5">
-                                <div className="flex-1 min-w-0">
-                                    <TextInput value={c.name} onChange={(v) => setCampaign(i, 'name', v)} maxLength={60} placeholder="Double points weekend" />
-                                </div>
-                                <Toggle on={c.active !== false} onClick={() => setCampaign(i, 'active', c.active === false)} label={`${c.name} on`} />
-                                <button type="button" onClick={() => update('campaigns', campaigns.filter((_, j) => j !== i))} className="p-1.5 rounded-md text-slate-300 hover:text-rose-500" aria-label={`Remove ${c.name}`}>
-                                    <Trash2 size={14} />
-                                </button>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-600">
-                                <NumberInput value={c.multiplier} min={1} max={10} step={0.5} onChange={(v) => setCampaign(i, 'multiplier', v)} suffix="× points" width="w-12" label="Multiplier" />
-                                from
-                                <input type="date" value={c.start} onChange={(e) => setCampaign(i, 'start', e.target.value)} className="!h-9 !min-h-0 !px-2 !text-xs font-bold !border !border-solid !border-slate-200 !rounded-lg" aria-label="Start date" />
-                                to
-                                <input type="date" value={c.end} onChange={(e) => setCampaign(i, 'end', e.target.value)} className="!h-9 !min-h-0 !px-2 !text-xs font-bold !border !border-solid !border-slate-200 !rounded-lg" aria-label="End date" />
-                            </div>
-                        </div>
-                    ))}
-                    {campaigns.length < 20 && (
-                        <button
-                            type="button"
-                            onClick={() => update('campaigns', [...campaigns, { id: `c${Date.now().toString(36)}`, name: 'Double points weekend', multiplier: 2, start: today, end: inAWeek, active: true }])}
-                            className="flex items-center gap-1.5 text-xs font-bold text-blue-600"
-                        >
-                            <Plus size={13} /> Add a campaign
-                        </button>
-                    )}
-                    <Hint>Dates use your store's time zone and include the end day. With a tier bonus too, the two multiply.</Hint>
-                </div>
-            </Card>
+            <BoostPanel settings={s} update={update} />
         </div>
     );
 }

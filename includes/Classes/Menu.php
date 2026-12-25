@@ -2,6 +2,10 @@
 
 namespace WISECAMPAIGN\Classes;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 use WP_REST_Request;
 use WP_REST_Response;
 use WISECAMPAIGN\Traits\SingletonTrait;
@@ -18,6 +22,7 @@ class Menu
         add_action('admin_menu', [$this, 'add_analytics_menu'], 40);
         add_action('admin_menu', [$this, 'add_help_and_upgrade_menus'], 999); // Run after Pro plugin menus
         add_action('admin_head', [$this, 'add_menu_link_styles']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue_app_frame']);
         add_filter('plugin_action_links_wisecampaign/wisecampaign.php', [$this, 'add_plugin_action_links']);
         add_action('rest_api_init', [$this, 'register_settings']);
         add_shortcode('wise_banner', [$this, 'wise_banner_shortcode']);
@@ -157,29 +162,62 @@ class Menu
             );
         }
 
-        // WiseVideo Commerce (Modular)
+        // WiseVideo Commerce and Product Table, before Pro's Discount Manager
         if (Modules::is_enabled('wisevideo')) {
-            add_submenu_page(
+            $this->add_wc_dependent_submenu(
                 'wisecampaign_getting_started',
-                'WiseVideo Commerce',
-                'WiseVideo Commerce',
-                'manage_options',
+                __('WiseVideo Commerce', 'wisecampaign'),
+                __('WiseVideo Commerce', 'wisecampaign'),
                 'wise_video_commerce',
                 [$this, 'wise_video_commerce_page']
             );
         }
 
-        // Wise Product Table (Modular)
         if (Modules::is_enabled('producttable')) {
-            add_submenu_page(
+            $this->add_wc_dependent_submenu(
                 'wisecampaign_getting_started',
-                'Product Table',
-                'Product Table',
-                'manage_options',
+                __('Product Table', 'wisecampaign'),
+                __('Product Table', 'wisecampaign'),
                 'wise_product_table',
                 [$this, 'wise_product_table_page']
             );
         }
+    }
+
+    /**
+     * Render the Product Table React app (modules/wise-product-table)
+     */
+    public function wise_product_table_page()
+    {
+?>
+        <style>
+            #wpbody-content { padding-bottom: 0 !important; }
+            #wpcontent { padding-left: 0 !important; }
+            .wrap { margin: 0 !important; max-width: none !important; padding: 0 !important; }
+            #wise-product-table-app { width: 100%; margin: 0; }
+            #wpfooter { display: none; }
+            .notice, .updated, .error { display: none !important; }
+        </style>
+        <div id="wise-product-table-app" class="wisecampaign-app"></div>
+<?php
+    }
+
+    /**
+     * Render the WiseVideo Commerce React app (modules/wise-video-commerce)
+     */
+    public function wise_video_commerce_page()
+    {
+?>
+        <style>
+            #wpbody-content { padding-bottom: 0 !important; }
+            #wpcontent { padding-left: 0 !important; }
+            .wrap { margin: 0 !important; max-width: none !important; padding: 0 !important; }
+            #wise-video-commerce-app { width: 100%; margin: 0; }
+            #wpfooter { display: none; }
+            .notice, .updated, .error { display: none !important; }
+        </style>
+        <div id="wise-video-commerce-app" class="wisecampaign-app"></div>
+<?php
     }
 
     /**
@@ -218,90 +256,8 @@ class Menu
                 display: none !important;
             }
         </style>
-        <div id="wise-stock-bar-app"></div>
+        <div id="wise-stock-bar-app" class="wisecampaign-app"></div>
         <?php
-    }
-
-    /**
-     * Render the WiseVideo Commerce modular React app
-     */
-    public function wise_video_commerce_page()
-    {
-        ?>
-        <style>
-            #wpbody-content {
-                padding-bottom: 0 !important;
-            }
-
-            #wpcontent {
-                padding-left: 0 !important;
-            }
-
-            .wrap {
-                margin: 0 !important;
-                max-width: none !important;
-                padding: 0 !important;
-            }
-
-            #wise-video-commerce-app {
-                width: 100%;
-                margin: 0;
-            }
-
-
-
-            #wpfooter {
-                display: none;
-            }
-
-            .notice,
-            .updated,
-            .error {
-                display: none !important;
-            }
-        </style>
-        <div id="wise-video-commerce-app"></div>
-<?php
-    }
-
-    /**
-     * Render the Wise Product Table modular React app
-     */
-    public function wise_product_table_page()
-    {
-        ?>
-        <style>
-            #wpbody-content {
-                padding-bottom: 0 !important;
-            }
-
-            #wpcontent {
-                padding-left: 0 !important;
-            }
-
-            .wrap {
-                margin: 0 !important;
-                max-width: none !important;
-                padding: 0 !important;
-            }
-
-            #wise-product-table-app {
-                width: 100%;
-                margin: 0;
-            }
-
-            #wpfooter {
-                display: none;
-            }
-
-            .notice,
-            .updated,
-            .error {
-                display: none !important;
-            }
-        </style>
-        <div id="wise-product-table-app"></div>
-<?php
     }
 
     public function add_analytics_menu()
@@ -339,7 +295,7 @@ class Menu
                 display: none !important;
             }
         </style>
-        <div id="wise-analytics-app"></div>
+        <div id="wise-analytics-app" class="wisecampaign-app"></div>
 <?php
     }
  
@@ -419,7 +375,7 @@ class Menu
                 display: none !important;
             }
         </style>
-        <div id="wise-direct-checkout-app"></div>
+        <div id="wise-direct-checkout-app" class="wisecampaign-app"></div>
         <?php
     }
 
@@ -459,7 +415,7 @@ class Menu
                 display: none !important;
             }
         </style>
-        <div id="wise-sales-notification-app"></div>
+        <div id="wise-sales-notification-app" class="wisecampaign-app"></div>
         <?php
     }
 
@@ -499,9 +455,41 @@ class Menu
                 display: none !important;
             }
         </style>
-        <div id="wise-banner-v2-app"></div>
+        <div id="wise-banner-v2-app" class="wisecampaign-app"></div>
         <?php
     }
+    /**
+     * Admin pages whose module app fills the screen next to the admin menu (includes/css/admin-app-frame.css).
+     * The app's mount element needs the "wisecampaign-app" class.
+     */
+    public static function app_frame_pages()
+    {
+        /**
+         * Filters the admin pages (page slugs) whose module app fills the screen next to the admin menu.
+         *
+         * @param string[] $pages
+         */
+        return (array) apply_filters('wisecampaign_app_frame_pages', [
+            'wise_banner_v2',
+            'wisecampaign_checkout',
+            'wisecampaign_notification',
+            'wisecampaign_cart',
+            'wisecampaign_rewards',
+            'wise_stock_bar',
+            'wise_video_commerce',
+            'wise_product_table',
+            'wisecampaign_analytics',
+        ]);
+    }
+
+    public function enqueue_app_frame()
+    {
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ($page && in_array($page, self::app_frame_pages(), true)) {
+            wp_enqueue_style('wisecampaign-app-frame', WISECAMPAIGN_DIR_URL . 'includes/css/admin-app-frame.css', [], WISECAMPAIGN_VERSION);
+        }
+    }
+
     function add_help_and_upgrade_menus()
     {
         // Add Help submenu that redirects to support page
@@ -688,7 +676,7 @@ class Menu
                 display: none !important;
             }
         </style>
-        <div id="wise-cart-app"></div>
+        <div id="wise-cart-app" class="wisecampaign-app"></div>
         <?php
     }
 
@@ -728,7 +716,7 @@ class Menu
                 display: none !important;
             }
         </style>
-        <div id="wise-rewards-app"></div>
+        <div id="wise-rewards-app" class="wisecampaign-app"></div>
         <?php
     }
 

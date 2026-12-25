@@ -9,13 +9,26 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * WiseVideoCommerce Feature
+ * WiseVideo Commerce
  *
- * Handles WooCommerce integration for product videos and galleries (PRO).
- * Settings are edited in the React module modules/wise-video-commerce.
+ * Product videos in the WooCommerce product gallery: a main video before the product images, more videos
+ * after them, and a product card with a Buy Now button on the video. Settings are edited in the React
+ * module modules/wise-video-commerce; the Getting Started page turns the module on and off ("wisevideo").
+ *
+ * Add-ons extend it through these hooks:
+ * - filter wisecampaign_video_commerce_defaults: more settings (sanitized by the type of their default)
+ * - action wisecampaign_video_commerce_product_hooks ($product, $settings): storefront output of a product page
+ * - action wisecampaign_video_commerce_metaboxes: more boxes on the product edit screen
+ * - action wisecampaign_video_commerce_frontend_assets ($settings): storefront styles and scripts
+ * The admin app takes add-on panels through ModuleManager::register_extension('wise-video-commerce').
  */
 class WiseVideoCommerce {
     use SingletonTrait;
+
+    /**
+     * Version of the hooks above. Add-ons check it before they build on this class.
+     */
+    const API = 1;
 
     private $option_name = 'wisecampaign_video_commerce_settings';
     private $nonce_action = 'wisecampaign_save_product_videos';
@@ -34,25 +47,17 @@ class WiseVideoCommerce {
         }
     }
 
-    private function is_license_active() {
-        return class_exists('\WISECAMPAIGNPRO\Classes\ProPluginLicense')
-            && \WISECAMPAIGNPRO\Classes\ProPluginLicense::getInstance()->is_activated();
-    }
-
-    private function is_active() {
+    public function is_active() {
         return $this->get_settings()['status'] === 'active';
     }
 
     /**
-     * Default value of every setting. Keep in sync with DEFAULTS in modules/wise-video-commerce/src/App.jsx.
+     * Default value of every setting. Keep in sync with the settings the React app edits.
      */
-    private function get_defaults() {
-        return [
+    public function get_defaults() {
+        $defaults = [
             'status'                 => 'inactive',
             'galleryEnabled'         => true,
-            'reelsEnabled'           => true,
-            'reelsAutoplayEnabled'   => true,
-            'reelsTitle'             => 'Tagged with Reels',
             'showGalleryTitle'       => false,
             'galleryTitle'           => 'Product Video Showcase',
             'buyNowText'             => 'Buy Now',
@@ -68,6 +73,13 @@ class WiseVideoCommerce {
             'titleSize'              => '16px',
             'titleColor'             => '#000000',
         ];
+
+        /**
+         * Filters the settings and their defaults. Booleans are saved as booleans, other values as text.
+         *
+         * @param array $defaults
+         */
+        return array_merge((array) apply_filters('wisecampaign_video_commerce_defaults', $defaults), $defaults);
     }
 
     private function get_layouts() {
@@ -75,17 +87,11 @@ class WiseVideoCommerce {
     }
 
     /**
-     * Saved settings over the defaults. Without a Pro license the feature always reads as inactive.
+     * Saved settings over the defaults.
      */
     public function get_settings() {
         $saved = get_option($this->option_name, []);
-        $settings = array_merge($this->get_defaults(), is_array($saved) ? $saved : []);
-
-        if (!$this->is_license_active()) {
-            $settings['status'] = 'inactive';
-        }
-
-        return $settings;
+        return array_merge($this->get_defaults(), is_array($saved) ? $saved : []);
     }
 
     /**
@@ -112,32 +118,27 @@ class WiseVideoCommerce {
 
     public function get_settings_callback() {
         $response = new \WP_REST_Response([
-            'settings'      => $this->get_settings(),
-            'defaults'      => $this->get_defaults(),
-            'licenseActive' => $this->is_license_active(),
-            'productsUrl'   => admin_url('edit.php?post_type=product'),
+            'settings'    => $this->get_settings(),
+            'defaults'    => $this->get_defaults(),
+            'productsUrl' => admin_url('edit.php?post_type=product'),
         ], 200);
-        // Some hosts cache REST responses; settings and license status must always be fresh.
+        // Some hosts cache REST responses; settings must always be fresh.
         $response->header('Cache-Control', 'no-store');
         return $response;
     }
 
     /**
      * Saves the fields that were sent (the on/off switch sends only "status"), sanitized against the defaults.
+     * Saved settings of an add-on that is not running are kept.
      */
     public function update_settings_callback($request) {
         $params = $request->get_json_params();
         $params = is_array($params) ? $params : [];
 
-        if (($params['status'] ?? '') === 'active' && !$this->is_license_active()) {
-            return new \WP_REST_Response([
-                'message' => 'Cannot activate widget: An active Pro license is required.'
-            ], 403);
-        }
-
+        $defaults = $this->get_defaults();
         $saved = get_option($this->option_name, []);
-        $settings = array_merge($this->get_defaults(), is_array($saved) ? $saved : []);
-        foreach ($this->get_defaults() as $key => $default) {
+        $settings = array_merge($defaults, is_array($saved) ? $saved : []);
+        foreach ($defaults as $key => $default) {
             if (array_key_exists($key, $params)) {
                 $settings[$key] = $this->sanitize_setting($key, $params[$key], $default);
             }
@@ -193,7 +194,7 @@ class WiseVideoCommerce {
     /**
      * Attachment ids stored as "1,2,3", keeping only real attachments.
      */
-    private function get_meta_ids($product_id, $key) {
+    public function get_meta_ids($product_id, $key) {
         $ids = array_filter(array_map('absint', explode(',', (string) get_post_meta($product_id, $key, true))));
         return array_values(array_filter($ids, function ($id) {
             return (bool) wp_get_attachment_url($id);
@@ -209,7 +210,7 @@ class WiseVideoCommerce {
         $settings = $this->get_settings();
         $product_id = $product->get_id();
 
-        // 1. Gallery: replaces the product images with a gallery of videos and the product images
+        // Gallery: replaces the product images with a gallery of videos and the product images
         if ($settings['galleryEnabled']) {
             $main = absint(get_post_meta($product_id, '_wisecampaign_product_video_id', true));
             if (($main && wp_get_attachment_url($main)) || $this->get_meta_ids($product_id, '_wisecampaign_product_video_gallery_ids')) {
@@ -218,10 +219,13 @@ class WiseVideoCommerce {
             }
         }
 
-        // 2. Reels under the Add to Cart form
-        if ($settings['reelsEnabled']) {
-            add_action('woocommerce_after_add_to_cart_form', [$this, 'render_product_reels'], 20);
-        }
+        /**
+         * Fires on a product page while WiseVideo Commerce is on, before the page is printed.
+         *
+         * @param \WC_Product $product
+         * @param array       $settings
+         */
+        do_action('wisecampaign_video_commerce_product_hooks', $product, $settings);
     }
 
     /**
@@ -245,6 +249,13 @@ class WiseVideoCommerce {
             sanitize_hex_color($settings['titleColor']) ?: '#000000'
         ));
         wp_enqueue_script('wisecampaign-video-commerce-frontend', WISECAMPAIGN_DIR_URL . 'assets/js/video-commerce-frontend.js', [], WISECAMPAIGN_VERSION, true);
+
+        /**
+         * Fires after the storefront styles (handle wisecampaign-video-commerce-frontend) and script are enqueued.
+         *
+         * @param array $settings
+         */
+        do_action('wisecampaign_video_commerce_frontend_assets', $settings);
     }
 
     /**
@@ -264,21 +275,18 @@ class WiseVideoCommerce {
         return sprintf('rgba(%d,%d,%d,%s)', $rgb[0], $rgb[1], $rgb[2], round(max(0, min(100, (float) $opacity)) / 100, 2));
     }
 
-    private function icon($name) {
-        $icons = [
-            'play'  => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" fill="currentColor"/></svg>',
-            'close' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
-            'sound' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor"/><path class="wcvc-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path class="wcvc-mute" d="m22 9-6 6m0-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-            'prev'  => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>',
-            'next'  => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>',
-        ];
-        return $icons[$name] ?? '';
+    private function play_icon() {
+        return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" fill="currentColor"/></svg>';
     }
 
     /**
-     * Product card shown on the main video (phones) and in the reels lightbox.
+     * Product card with the Buy Now button, shown on the main video on phones. Returns escaped HTML.
+     * video-commerce-frontend.js handles the button wherever the card is printed.
+     *
+     * @param \WC_Product $product
+     * @param string      $class Extra class for the card
      */
-    private function render_product_card($product, $class) {
+    public function render_product_card($product, $class) {
         $settings = $this->get_settings();
         $image_url = get_the_post_thumbnail_url($product->get_id(), 'thumbnail');
         // Simple products are added straight away; others scroll to the form to pick options
@@ -345,7 +353,7 @@ class WiseVideoCommerce {
         echo '<video class="wcvc-stage__video" controls playsinline preload="metadata"' . ($first['type'] === 'video' ? ' src="' . esc_url($first['url']) . '"' : ' hidden') . '></video>';
         echo '<img class="wcvc-stage__image" alt="' . esc_attr($first['alt'] ?? $product->get_name()) . '"' . ($first['type'] === 'image' ? ' src="' . esc_url($first['url']) . '"' : ' hidden') . '>';
         if ($settings['mobileCartOverlay']) {
-            echo $this->render_product_card($product, 'wcvc-card--stage');
+            echo $this->render_product_card($product, 'wcvc-card--stage'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in render_product_card()
         }
         echo '</div>';
 
@@ -357,7 +365,7 @@ class WiseVideoCommerce {
                 if ($item['type'] === 'video') {
                     // #t= shows a frame from the video instead of a black box
                     echo '<video src="' . esc_url($item['url']) . '#t=0.5" muted playsinline preload="metadata"></video>';
-                    echo '<span class="wcvc-thumb__play">' . $this->icon('play') . '</span>';
+                    echo '<span class="wcvc-thumb__play">' . $this->play_icon() . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG
                 } else {
                     echo '<img src="' . esc_url($item['thumb']) . '" alt="' . esc_attr($item['alt']) . '" loading="lazy">';
                 }
@@ -367,50 +375,6 @@ class WiseVideoCommerce {
         }
 
         echo '</div>';
-    }
-
-    /**
-     * Render product reels under Add to Cart, with a lightbox to watch them.
-     */
-    public function render_product_reels() {
-        global $product;
-        // The theme's sticky add-to-cart bar prints the form again: show the reels only once, on the page
-        if (!$product || \WISECAMPAIGN\Compat\WoodMart::in_sticky_add_to_cart()) {
-            return;
-        }
-
-        $reels = $this->get_meta_ids($product->get_id(), '_wisecampaign_product_reels_ids');
-        if (empty($reels)) {
-            return;
-        }
-
-        $settings = $this->get_settings();
-        $autoplay = $settings['reelsAutoplayEnabled'];
-
-        echo '<div class="wcvc-reels' . ($autoplay ? ' is-autoplay' : '') . '">';
-        echo '<h3 class="wcvc-reels__title">' . esc_html($settings['reelsTitle']) . '</h3>';
-        echo '<div class="wcvc-reels__list">';
-        foreach ($reels as $index => $id) {
-            $url = wp_get_attachment_url($id);
-            echo '<button type="button" class="wcvc-reel" data-index="' . esc_attr($index) . '" data-src="' . esc_url($url) . '" aria-label="' . esc_attr__('Watch video', 'wisecampaign') . '">';
-            // Autoplaying reels start when scrolled into view (video-commerce-frontend.js)
-            echo '<video src="' . esc_url($url) . '#t=0.5" muted loop playsinline preload="metadata"></video>';
-            echo '<span class="wcvc-reel__play">' . $this->icon('play') . '</span>';
-            echo '</button>';
-        }
-        echo '</div></div>';
-
-        echo '<div class="wcvc-lightbox" role="dialog" aria-modal="true" aria-label="' . esc_attr($settings['reelsTitle']) . '" hidden>';
-        echo '<div class="wcvc-lightbox__inner">';
-        echo '<video class="wcvc-lightbox__video" playsinline loop></video>';
-        echo '<button type="button" class="wcvc-lightbox__btn wcvc-lightbox__close" aria-label="' . esc_attr__('Close', 'wisecampaign') . '">' . $this->icon('close') . '</button>';
-        echo '<button type="button" class="wcvc-lightbox__btn wcvc-lightbox__sound" aria-label="' . esc_attr__('Sound on or off', 'wisecampaign') . '">' . $this->icon('sound') . '</button>';
-        if (count($reels) > 1) {
-            echo '<button type="button" class="wcvc-lightbox__btn wcvc-lightbox__prev" aria-label="' . esc_attr__('Previous video', 'wisecampaign') . '">' . $this->icon('prev') . '</button>';
-            echo '<button type="button" class="wcvc-lightbox__btn wcvc-lightbox__next" aria-label="' . esc_attr__('Next video', 'wisecampaign') . '">' . $this->icon('next') . '</button>';
-        }
-        echo $this->render_product_card($product, 'wcvc-card--lightbox');
-        echo '</div></div>';
     }
 
     /**
@@ -435,6 +399,12 @@ class WiseVideoCommerce {
         wp_enqueue_media();
         wp_enqueue_style('wisecampaign-video-commerce-admin', WISECAMPAIGN_DIR_URL . 'assets/css/video-commerce-admin.css', [], WISECAMPAIGN_VERSION);
         wp_enqueue_script('wisecampaign-video-commerce-admin', WISECAMPAIGN_DIR_URL . 'assets/js/video-commerce-admin.js', ['jquery', 'jquery-ui-sortable'], WISECAMPAIGN_VERSION, true);
+        wp_localize_script('wisecampaign-video-commerce-admin', 'wiseVideoCommerceAdmin', [
+            'selectVideo' => __('Select Product Video', 'wisecampaign'),
+            'useVideo'    => __('Use this video', 'wisecampaign'),
+            'updateVideo' => __('Update product video', 'wisecampaign'),
+            'setVideo'    => __('Set product video', 'wisecampaign'),
+        ]);
     }
 
     /**
@@ -459,14 +429,10 @@ class WiseVideoCommerce {
             'low'
         );
 
-        add_meta_box(
-            'wisecampaign_product_reels',
-            __('Product Reels (UGC)', 'wisecampaign'),
-            [$this, 'render_product_reels_metabox'],
-            'product',
-            'side',
-            'low'
-        );
+        /**
+         * Fires after the WiseVideo Commerce boxes are added to the product edit screen.
+         */
+        do_action('wisecampaign_video_commerce_metaboxes');
     }
 
     /**
@@ -495,18 +461,33 @@ class WiseVideoCommerce {
         <?php
     }
 
-    private function render_video_list($list_id, $input_name, $input_id, $ids, $remove_class, $add_id, $add_label, $help) {
+    /**
+     * A sortable list of videos backed by a hidden input of attachment ids ("1,2,3").
+     * video-commerce-admin.js sets up every list printed with it, so add-on boxes can use it too.
+     *
+     * @param string $input_name  Name of the hidden input (and the id prefix)
+     * @param int[]  $ids         Attachment ids
+     * @param string $add_label   Text of the add button
+     * @param string $frame_title Title of the media library window
+     * @param string $help        Help text under the list
+     */
+    public function render_video_list($input_name, $ids, $add_label, $frame_title, $help) {
+        $base = str_replace('_', '-', $input_name);
         ?>
-        <ul id="<?php echo esc_attr($list_id); ?>" class="wcvc-video-list">
+        <ul id="<?php echo esc_attr($base); ?>-list" class="wcvc-video-list"
+            data-input="#<?php echo esc_attr($base); ?>"
+            data-add="#<?php echo esc_attr($base); ?>-add"
+            data-title="<?php echo esc_attr($frame_title); ?>"
+            data-button="<?php echo esc_attr($add_label); ?>">
             <?php foreach ($ids as $id) : ?>
                 <li data-id="<?php echo esc_attr($id); ?>">
                     <video src="<?php echo esc_url(wp_get_attachment_url($id)); ?>#t=0.5" muted preload="metadata"></video>
-                    <button type="button" class="<?php echo esc_attr($remove_class); ?>" aria-label="<?php esc_attr_e('Remove video', 'wisecampaign'); ?>"><span class="dashicons dashicons-no-alt"></span></button>
+                    <button type="button" class="wcvc-remove-video" aria-label="<?php esc_attr_e('Remove video', 'wisecampaign'); ?>"><span class="dashicons dashicons-no-alt"></span></button>
                 </li>
             <?php endforeach; ?>
         </ul>
-        <input type="hidden" name="<?php echo esc_attr($input_name); ?>" id="<?php echo esc_attr($input_id); ?>" value="<?php echo esc_attr(implode(',', $ids)); ?>">
-        <button type="button" id="<?php echo esc_attr($add_id); ?>" class="button wcvc-add-videos"><span class="dashicons dashicons-plus-alt2"></span> <?php echo esc_html($add_label); ?></button>
+        <input type="hidden" name="<?php echo esc_attr($input_name); ?>" id="<?php echo esc_attr($base); ?>" value="<?php echo esc_attr(implode(',', $ids)); ?>">
+        <button type="button" id="<?php echo esc_attr($base); ?>-add" class="button wcvc-add-videos"><span class="dashicons dashicons-plus-alt2"></span> <?php echo esc_html($add_label); ?></button>
         <p class="description"><?php echo esc_html($help); ?></p>
         <?php
     }
@@ -516,30 +497,11 @@ class WiseVideoCommerce {
      */
     public function render_product_video_gallery_metabox($post) {
         $this->render_video_list(
-            'wisecampaign-video-gallery-list',
             'wisecampaign_product_video_gallery_ids',
-            'wisecampaign-product-video-gallery-ids',
             $this->get_meta_ids($post->ID, '_wisecampaign_product_video_gallery_ids'),
-            'remove-gallery-video',
-            'wisecampaign-add-video-gallery',
             __('Add gallery videos', 'wisecampaign'),
+            __('Add Videos to Gallery', 'wisecampaign'),
             __('Extra videos shown after the product images. Drag to reorder.', 'wisecampaign')
-        );
-    }
-
-    /**
-     * Render product reels metabox
-     */
-    public function render_product_reels_metabox($post) {
-        $this->render_video_list(
-            'wisecampaign-reels-list',
-            'wisecampaign_product_reels_ids',
-            'wisecampaign-product-reels-ids',
-            $this->get_meta_ids($post->ID, '_wisecampaign_product_reels_ids'),
-            'remove-reel-video',
-            'wisecampaign-add-reels',
-            __('Add reels', 'wisecampaign'),
-            __('Vertical customer videos shown under Add to Cart. Drag to reorder.', 'wisecampaign')
         );
     }
 
@@ -554,13 +516,16 @@ class WiseVideoCommerce {
             return;
         }
 
-        $ids = function ($field) {
-            $raw = isset($_POST[$field]) ? sanitize_text_field(wp_unslash($_POST[$field])) : '';
-            return implode(',', array_filter(array_map('absint', explode(',', $raw))));
-        };
+        update_post_meta($post_id, '_wisecampaign_product_video_id', self::posted_ids('wisecampaign_product_video_id'));
+        update_post_meta($post_id, '_wisecampaign_product_video_gallery_ids', self::posted_ids('wisecampaign_product_video_gallery_ids'));
+    }
 
-        update_post_meta($post_id, '_wisecampaign_product_video_id', $ids('wisecampaign_product_video_id'));
-        update_post_meta($post_id, '_wisecampaign_product_video_gallery_ids', $ids('wisecampaign_product_video_gallery_ids'));
-        update_post_meta($post_id, '_wisecampaign_product_reels_ids', $ids('wisecampaign_product_reels_ids'));
+    /**
+     * Attachment ids posted in a hidden input, cleaned up as "1,2,3". Call only after checking a nonce.
+     */
+    public static function posted_ids($field) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- callers check their nonce first
+        $raw = isset($_POST[$field]) ? sanitize_text_field(wp_unslash($_POST[$field])) : '';
+        return implode(',', array_filter(array_map('absint', explode(',', $raw))));
     }
 }

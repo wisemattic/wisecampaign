@@ -5,14 +5,11 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
     die;
 }
 
-function wise_campaign_plugin_uninstall() {
+function wisecampaign_uninstall() {
     global $wpdb;
 
-    // Define the table name (adjust the table name if necessary)
-    $table_name = $wpdb->prefix . 'wc_banners';
-
-    // Drop the table
-    $wpdb->query( "DROP TABLE IF EXISTS $table_name" );
+    // Banner templates
+    $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wc_banners" );
 
     // wiseBanner analytics
     $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wc_banner_stats" );
@@ -24,7 +21,17 @@ function wise_campaign_plugin_uninstall() {
 
     // Store-wide analytics
     $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wisecampaign_stats" );
-    $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wisecampaign_orders" );
+    // wiseCampaign Pro also uses the orders per module (kept by Pro since 2.4.0, by this plugin
+    // before) and the discount rules, so they stay while Pro is installed. Pro recreates the
+    // orders table when its flag is gone.
+    if ( ! file_exists( WP_PLUGIN_DIR . '/wisecampaign-pro/wisecampaign-pro.php' ) ) {
+        $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wisecampaign_orders" );
+        delete_option( 'wisecampaign_pro_orders_db_version' );
+
+        // Discount Manager rules
+        $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wc_discounts" );
+        delete_option( 'wisecampaign_discounts_db' );
+    }
     delete_option( 'wisecampaign_analytics_db_version' );
     delete_option( 'wisecampaign_analytics_since' );
     delete_option( 'wisecampaign_analytics_settings' );
@@ -35,4 +42,4 @@ function wise_campaign_plugin_uninstall() {
 }
 
 // Execute the uninstall logic
-wise_campaign_plugin_uninstall();
+wisecampaign_uninstall();

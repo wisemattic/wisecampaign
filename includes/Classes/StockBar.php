@@ -632,7 +632,7 @@ class StockBar
             return;
         }
 
-        echo $this->render_stock_bar($data['stock'], $data['sold'], $context === 'loop' ? 'loop' : 'single', $data['numbers']);
+        echo wp_kses($this->render_stock_bar($data['stock'], $data['sold'], $context === 'loop' ? 'loop' : 'single', $data['numbers']), Kses::markup());
     }
 
     /**

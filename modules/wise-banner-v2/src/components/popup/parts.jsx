@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { getTimeLeft } from '../../utils/countdown';
-import { copyText } from '../../utils/clipboard';
+import { copyText } from '../../utils/copyText';
 
 /*
- * Pieces shared by the classic and seasonal popup cards. Storefront themes style
+ * Pieces of the popup cards (wiseCampaign Pro's seasonal card uses a copy). Storefront themes style
  * buttons, links and headings freely, so everything here sets its own inline
  * resets instead of relying on the theme's defaults.
  */
@@ -21,14 +21,6 @@ export const BUTTON_RESET = {
     textTransform: 'none',
     letterSpacing: 'normal',
     fontFamily: 'inherit'
-};
-
-export const CTA_ANIMATION_CLASSES = {
-    pulse: 'animate-pulse-subtle',
-    shake: 'animate-shake-subtle',
-    bounce: 'animate-bounce-btn',
-    heartbeat: 'animate-heartbeat',
-    shimmer: 'relative overflow-hidden after:absolute after:inset-0 after:-translate-x-full after:animate-[shimmer_2s_infinite] after:bg-gradient-to-r after:from-transparent after:via-white/40 after:to-transparent'
 };
 
 export const getBackgroundStyle = (config, fallback = '#0F172A') => ({
@@ -152,19 +144,6 @@ export const DeclineLink = ({ text, color, onClick }) => (
     >
         {text}
     </button>
-);
-
-export const Branding = ({ color }) => (
-    <a
-        href="https://wisemattic.com/wisecampaign"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="no-underline whitespace-nowrap flex items-center gap-0.5 opacity-60 hover:opacity-100 transition-opacity"
-        style={{ fontSize: 9, fontWeight: 500, color, textDecoration: 'none' }}
-    >
-        <span>Made with</span>
-        <span className="font-bold underline">wiseCampaign</span>
-    </a>
 );
 
 /**

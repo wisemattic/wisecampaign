@@ -33,36 +33,28 @@ class WiseBannerV2
         add_action('wp', [$this, 'load_on_page']);
     }
 
-    public static function is_pro_active()
-    {
-        if (class_exists('\WISECAMPAIGNPRO\Classes\ProPluginLicense')) {
-            return (bool) \WISECAMPAIGNPRO\Classes\ProPluginLicense::getInstance()->is_activated();
-        }
-        return false;
-    }
-
     /**
-     * Whether the current request matches a design's display locations.
+     * Whether the current request matches a design's display locations: every page, or the
+     * pages an add-on matches (wiseCampaign Pro adds the home page and specific pages).
      */
     private function matches_display_settings($settings)
     {
-        $show_on_all = isset($settings['displayOnAllPages']) ? (bool) $settings['displayOnAllPages'] : false;
-        $show_on_home = isset($settings['displayOnHomePage']) ? (bool) $settings['displayOnHomePage'] : false;
-        $selected_pages = isset($settings['selectedPages']) ? array_map('intval', (array) $settings['selectedPages']) : [];
-        $current_id = get_queried_object_id();
+        if (!empty($settings['displayOnAllPages'])) {
+            return true;
+        }
 
-        if ($show_on_all) {
-            return true;
-        }
-        if ($show_on_home && (is_front_page() || is_home())) {
-            return true;
-        }
-        return !empty($selected_pages) && (is_page($selected_pages) || in_array($current_id, $selected_pages));
+        /**
+         * Whether a design whose "All Pages" location is off shows on the current page.
+         *
+         * @param bool  $matches  Default false.
+         * @param array $settings The design's display settings.
+         */
+        return (bool) apply_filters('wisecampaign_banner_matches_page', false, is_array($settings) ? $settings : []);
     }
 
     /**
-     * Whether the popup is switched on. Like the bar, it works without Pro: seasonal designs
-     * and effects need Pro and fall back to the basic design without it.
+     * Whether the popup is switched on. Like the bar, it works without Pro: a seasonal design
+     * (added by wiseCampaign Pro) shows as the basic design without it.
      */
     public function is_popup_live()
     {
@@ -97,12 +89,16 @@ class WiseBannerV2
         }
 
         if ($this->show_bar) {
-            $is_pro_active = self::is_pro_active();
+            /**
+             * Whether the bar's root is printed in the footer rather than at the top of <body>.
+             * wiseCampaign Pro moves a bottom bar that doesn't stick to the footer.
+             *
+             * @param bool  $in_footer Default false.
+             * @param array $config    The bar's saved design.
+             */
+            $in_footer = (bool) apply_filters('wisecampaign_banner_in_footer', false, is_array($config) ? $config : []);
 
-            $position = ($is_pro_active && isset($config['position'])) ? $config['position'] : 'top';
-            $is_sticky = ($is_pro_active && isset($config['isSticky'])) ? (bool)$config['isSticky'] : false;
-
-            if ($position === 'bottom' && !$is_sticky) {
+            if ($in_footer) {
                 add_action('wp_footer', [$this, 'render_banner_container'], 5);
             } else {
                 add_action('wp_body_open', [$this, 'render_banner_container']);
@@ -206,7 +202,6 @@ class WiseBannerV2
             'couponPlacement' => 'bottom',
             'position' => 'top',
             'isSticky' => false,
-            'hideBranding' => false,
             // Off until the store owner designs it and switches it on
             'isActive' => false
         ];
@@ -341,14 +336,6 @@ class WiseBannerV2
                 return current_user_can('manage_options');
             }
         ]);
-
-        register_rest_route($namespace, '/banner-v2/license', [
-            'methods' => 'GET',
-            'callback' => [$this, 'get_license_status'],
-                        'permission_callback' => function () {
-                return current_user_can('manage_options');
-            }
-        ]);
     }
 
     public function get_pages()
@@ -362,19 +349,6 @@ class WiseBannerV2
         }, $pages);
 
         return rest_ensure_response($formatted_pages);
-    }
-
-    public function get_license_status()
-    {
-        if (class_exists('WISECAMPAIGNPRO\Classes\ProPluginLicense')) {
-            $license_response = \WISECAMPAIGNPRO\Classes\ProPluginLicense::get_license_status();
-            return $license_response;
-        }
-
-        return rest_ensure_response([
-            'valid' => false,
-            'message' => 'Pro plugin not active.'
-        ]);
     }
 
     public function save_banner_settings(WP_REST_Request $request)
@@ -479,16 +453,17 @@ class WiseBannerV2
             $entry = $manifest[$entry_point];
 
             if (isset($entry['css'])) {
+                // The banner text uses Inter, bundled with the plugin (assets/fonts): nothing is loaded from Google
                 foreach ($entry['css'] as $css_file) {
-                    wp_enqueue_style('wise-banner-v2-style-' . md5($css_file), $dist_url . $css_file, [], null);
+                    wp_enqueue_style('wise-banner-v2-style-' . md5($css_file), $dist_url . $css_file, [\WISECAMPAIGN\Classes\Fonts::register('Inter')], WISECAMPAIGN_VERSION);
                 }
             }
 
-            wp_enqueue_script('wise-banner-v2-frontend', $dist_url . $entry['file'], [], null, true);
+            wp_enqueue_script('wise-banner-v2-frontend', $dist_url . $entry['file'], Modular\ModuleManager::react_deps(), WISECAMPAIGN_VERSION, true);
 
             add_filter('script_loader_tag', function ($tag, $handle, $src) {
                 if ($handle === 'wise-banner-v2-frontend') {
-                    return '<script type="module" src="' . esc_url($src) . '"></script>';
+                    return Modular\ModuleManager::module_script_tag($tag);
                 }
                 return $tag;
             }, 10, 3);
@@ -502,11 +477,13 @@ class WiseBannerV2
                 'isStorefront' => true,
                 'config' => $config,
                 'popup' => $popup_config,
-                'isPro' => self::is_pro_active(),
                 'tracking' => $tracking,
                 // A preview shows the design at once and ignores "closed" and "how often" memory
                 'preview' => $this->preview,
             ]);
+
+            // Add-on designs for the storefront (wiseCampaign Pro), loaded after this script
+            Modular\ModuleManager::get_instance()->enqueue_extensions('wise-banner-v2', 'wise-banner-v2-frontend');
         }
     }
 }

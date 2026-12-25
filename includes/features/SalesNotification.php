@@ -37,10 +37,12 @@ class SalesNotification
             return;
         }
         wp_enqueue_style('wisecampaign-notification-frontend-css', WISECAMPAIGN_DIR_URL . 'includes/css/notification-frontend.css', [], WISECAMPAIGN_VERSION);
-        $families = array_map(function ($font) {
-            return 'family=' . urlencode($font) . ':wght@400;600;700';
-        }, $this->get_fonts());
-        wp_enqueue_style('wisecampaign-notification-admin-fonts', 'https://fonts.googleapis.com/css2?' . implode('&', $families) . '&display=swap', [], null);
+        /** Fires after the live preview's storefront styles are enqueued on the admin page (see wisecampaign_sales_notification_enqueued). */
+        do_action('wisecampaign_sales_notification_admin_enqueued');
+        // The font picker shows every font in its own typeface (bundled with the plugin, nothing from Google)
+        foreach ($this->get_fonts() as $font) {
+            \WISECAMPAIGN\Classes\Fonts::enqueue($font);
+        }
     }
 
     private function get_fonts()
@@ -93,30 +95,23 @@ class SalesNotification
             return ['id' => $page->ID, 'title' => $page->post_title];
         }, get_pages(['post_status' => 'publish']));
 
-        $custom_images = [];
-        foreach ($settings['virtual_custom_images'] as $image_id) {
-            $thumb = wp_get_attachment_image_url($image_id, 'thumbnail');
-            if ($thumb) {
-                $custom_images[] = [
-                    'id'    => $image_id,
-                    'thumb' => $thumb,
-                    'url'   => wp_get_attachment_image_url($image_id, 'medium') ?: $thumb,
-                ];
-            }
-        }
-
-        $response = rest_ensure_response([
+        /**
+         * Filters what the admin app gets. Add-ons (wiseCampaign Pro) add the data their own options need.
+         *
+         * @param array $data     Admin app data.
+         * @param array $settings Settings as get_settings_for_admin() returns them.
+         */
+        $data = apply_filters('wisecampaign_sales_notification_admin_data', [
             'settings'         => $settings,
             'defaults'         => $this->get_default_settings(),
             'isPro'            => $this->is_pro_active(),
             'hasWc'            => $has_wc,
-            'avatars'          => $this->get_avatar_urls(),
             'placeholderImage' => $placeholder,
             'pages'            => $pages,
             'orders'           => $has_wc ? $this->get_admin_orders($placeholder) : [],
-            'products'         => $has_wc ? $this->get_admin_products($placeholder) : [],
-            'customImages'     => $custom_images,
-        ]);
+        ], $settings);
+
+        $response = rest_ensure_response($data);
         // Some hosts cache REST responses; settings and license status must always be fresh.
         $response->header('Cache-Control', 'no-store');
         return $response;
@@ -128,6 +123,10 @@ class SalesNotification
         $settings = $this->sanitize_settings($request->get_json_params());
         // On/off has its own endpoint, so saving the form never flips it.
         $settings['enabled'] = isset($current['enabled']) ? $current['enabled'] : '0';
+        // Keep what an add-on saved while it is switched off (its settings come back with it)
+        if (is_array($current)) {
+            $settings += $current;
+        }
         update_option($this->option_name, $settings);
 
         return rest_ensure_response(['success' => true, 'settings' => $this->get_settings_for_admin()]);
@@ -149,18 +148,22 @@ class SalesNotification
     }
 
     /**
-     * Saved settings merged over the defaults, with the source and products mode the storefront will really use.
+     * Saved settings merged over the defaults, with the source the storefront will really use.
      */
     private function get_settings_for_admin()
     {
         $saved = get_option($this->option_name, []);
         $settings = array_merge($this->get_default_settings(), is_array($saved) ? $saved : []);
         $settings['source'] = $this->get_source($settings);
-        $settings['virtual_products_mode'] = $this->get_products_mode($settings);
-        foreach (['selected_orders', 'virtual_selected_products', 'virtual_custom_images', 'specific_pages'] as $key) {
+        foreach (['selected_orders', 'specific_pages'] as $key) {
             $settings[$key] = array_values(array_map('intval', (array) $settings[$key]));
         }
-        return $settings;
+        /**
+         * Filters the settings the admin app edits. Add-ons tidy up their own settings here.
+         *
+         * @param array $settings Saved settings merged over the defaults.
+         */
+        return apply_filters('wisecampaign_sales_notification_admin_settings', $settings);
     }
 
     /**
@@ -179,7 +182,7 @@ class SalesNotification
                     continue;
                 }
                 $items[] = [
-                    'name'  => $item->get_name(),
+                    'name'  => $this->plain_text($item->get_name()),
                     'image' => wp_get_attachment_url($product->get_image_id()) ?: $placeholder,
                     'url'   => get_permalink($product->get_id()),
                 ];
@@ -189,8 +192,8 @@ class SalesNotification
                 'id'       => $order->get_id(),
                 'label'    => '#' . $order->get_id() . ' – ' . trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()),
                 'status'   => $order->get_status(),
-                'buyer'    => $order->get_billing_first_name(),
-                'location' => $order->get_billing_city() . ', ' . (WC()->countries->countries[$order->get_billing_country()] ?? $order->get_billing_country()),
+                'buyer'    => $this->plain_text($order->get_billing_first_name()),
+                'location' => $this->plain_text($order->get_billing_city() . ', ' . (WC()->countries->countries[$order->get_billing_country()] ?? $order->get_billing_country())),
                 'time'     => $created ? human_time_diff(strtotime($created->date('Y-m-d H:i:s')), current_time('timestamp')) . ' ago' : '',
                 'items'    => $items,
             ];
@@ -198,28 +201,14 @@ class SalesNotification
         return $orders;
     }
 
-    private function get_admin_products($placeholder)
-    {
-        $products = wc_get_products(['limit' => 100, 'status' => 'publish', 'orderby' => 'title', 'order' => 'ASC']);
-        return array_map(function ($product) use ($placeholder) {
-            return [
-                'id'    => $product->get_id(),
-                'name'  => $product->get_name(),
-                'price' => wp_strip_all_tags(wc_price($product->get_price())),
-                'image' => wp_get_attachment_url($product->get_image_id()) ?: $placeholder,
-                'url'   => get_permalink($product->get_id()),
-            ];
-        }, $products);
-    }
-
     /**
-     * Sanitizes a full settings payload. PRO-only values fall back for free users.
+     * Sanitizes a full settings payload. Templates and sources an add-on provides are allowed only
+     * while it is active; add-ons sanitize their own settings (wisecampaign_sales_notification_sanitize).
      */
     private function sanitize_settings($input)
     {
         $input = is_array($input) ? $input : [];
         $defaults = $this->get_default_settings();
-        $is_pro = $this->is_pro_active();
 
         // Reads a scalar field as a string; anything else (arrays, objects) counts as missing.
         $str = function ($key) use ($input, $defaults) {
@@ -243,7 +232,7 @@ class SalesNotification
         };
 
         $settings = [
-            'template'                  => $enum('template', ['template_1', 'template_2', 'template_3', 'template_4', 'template_5', 'template_6']),
+            'template'                  => $enum('template', $this->get_templates()),
             'position'                  => $enum('position', ['bottom-left', 'bottom-right', 'top-left', 'top-right']),
             'background_color'          => $color('background_color'),
             'border_color'              => $color('border_color'),
@@ -251,17 +240,11 @@ class SalesNotification
             'border_radius'             => $int('border_radius', 0, 100),
             'image_radius'              => $int('image_radius', 0, 50),
             'font_family'               => $enum('font_family', $this->get_fonts()),
-            'hide_branding'             => $bool('hide_branding'),
+            // The credit link on the storefront is opt-in (WordPress.org guideline 10)
+            'show_credit'               => $bool('show_credit'),
             'random_show'               => $bool('random_show'),
-            'source'                    => $enum('source', ['recent_orders', 'selected_orders', 'virtual_orders']),
+            'source'                    => $enum('source', $this->get_sources()),
             'selected_orders'           => $ids('selected_orders'),
-            'virtual_names'             => sanitize_textarea_field($str('virtual_names')),
-            'virtual_locations'         => sanitize_textarea_field($str('virtual_locations')),
-            'virtual_products_mode'     => $enum('virtual_products_mode', ['all_products', 'selected_products', 'custom_products']),
-            'virtual_selected_products' => $ids('virtual_selected_products'),
-            'virtual_custom_products'   => sanitize_textarea_field($str('virtual_custom_products')),
-            'virtual_image_type'        => $enum('virtual_image_type', ['product', 'buyer']),
-            'virtual_custom_images'     => array_values(array_filter($ids('virtual_custom_images'), 'wp_attachment_is_image')),
             'visibility'                => $enum('visibility', ['all_pages', 'specific_pages']),
             'specific_pages'            => $ids('specific_pages'),
             'loop'                      => $bool('loop'),
@@ -271,23 +254,38 @@ class SalesNotification
             'close_hide_hours'          => $int('close_hide_hours', 0, 720),
         ];
 
-        $settings['virtual_products_mode'] = $this->get_products_mode($settings);
         $settings['source'] = $this->get_source($settings);
 
-        // PRO feature validation
-        if (!$is_pro) {
-            if ($settings['source'] === 'virtual_orders' && $this->has_wc()) {
-                $settings['source'] = 'recent_orders';
-            }
-            $settings['hide_branding'] = '0';
+        /**
+         * Filters the sanitized settings. Add-ons sanitize and add their own settings from $input.
+         *
+         * @param array $settings Sanitized settings.
+         * @param array $input    The raw payload from the admin app.
+         */
+        return apply_filters('wisecampaign_sales_notification_sanitize', $settings, $input);
+    }
 
-            $pro_templates = ['template_3', 'template_4', 'template_5', 'template_6'];
-            if (in_array($settings['template'], $pro_templates, true)) {
-                $settings['template'] = 'template_1';
-            }
-        }
+    /**
+     * Popup templates. Add-ons (wiseCampaign Pro) add their own; each needs its styles on the page.
+     */
+    private function get_templates()
+    {
+        return array_values(array_unique(array_merge(
+            ['template_1', 'template_2'],
+            (array) apply_filters('wisecampaign_sales_notification_templates', [])
+        )));
+    }
 
-        return $settings;
+    /**
+     * Where notifications come from. Add-ons add their own sources and build their items in
+     * wisecampaign_sales_notification_items.
+     */
+    private function get_sources()
+    {
+        return array_values(array_unique(array_merge(
+            ['recent_orders', 'selected_orders'],
+            (array) apply_filters('wisecampaign_sales_notification_sources', [])
+        )));
     }
 
     public function is_pro_active()
@@ -304,47 +302,35 @@ class SalesNotification
     }
 
     /**
-     * Without WooCommerce there are no real orders, so the order sources fall back to simulated orders.
+     * The source the storefront really uses: a source whose add-on is gone falls back to recent
+     * orders. Without WooCommerce there are no real orders, so an add-on's source (wiseCampaign
+     * Pro's simulated orders) takes over when there is one.
      */
     private function get_source($settings)
     {
-        $source = $settings['source'] ?? ($this->has_wc() ? 'recent_orders' : 'virtual_orders');
-        if (!$this->has_wc() && in_array($source, ['recent_orders', 'selected_orders'], true)) {
-            $source = 'virtual_orders';
+        $order_sources = ['recent_orders', 'selected_orders'];
+        $sources = $this->get_sources();
+        $source = $settings['source'] ?? 'recent_orders';
+        if (!in_array($source, $sources, true)) {
+            $source = 'recent_orders';
+        }
+        if (!$this->has_wc() && in_array($source, $order_sources, true)) {
+            $other = array_values(array_diff($sources, $order_sources));
+            if ($other) {
+                $source = $other[0];
+            }
         }
         return $source;
     }
 
     /**
-     * WooCommerce product modes need WooCommerce; without it only custom products are possible.
+     * Plain text for a popup. WordPress saves "&" in product titles as "&amp;" (and sanitizing turns a
+     * lone "<" into "&lt;"), while the popup script and the React preview escape the text themselves.
+     * Without decoding, shoppers see "&amp;".
      */
-    private function get_products_mode($settings)
+    private function plain_text($text)
     {
-        if (!$this->has_wc()) {
-            return 'custom_products';
-        }
-        $mode = $settings['virtual_products_mode'] ?? 'all_products';
-        return in_array($mode, ['all_products', 'selected_products', 'custom_products'], true) ? $mode : 'all_products';
-    }
-
-    /**
-     * Parses the custom products field: one "Product name | https://link" per line, the link is optional.
-     */
-    private function parse_custom_products($raw)
-    {
-        $products = [];
-        foreach (preg_split('/\r\n|\r|\n/', (string) $raw) as $line) {
-            $parts = array_map('trim', explode('|', $line, 2));
-            $name = sanitize_text_field($parts[0]);
-            if ($name === '') {
-                continue;
-            }
-            $products[] = [
-                'name' => $name,
-                'url'  => isset($parts[1]) ? esc_url_raw($parts[1], ['http', 'https']) : '',
-            ];
-        }
-        return $products;
+        return html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
 
@@ -352,68 +338,6 @@ class SalesNotification
     {
         $options = get_option($this->option_name);
         return isset($options[$key]) ? $options[$key] : $default;
-    }
-
-    /**
-     * Bundled cartoon buyer avatars (Open Peeps, CC0).
-     */
-    private function get_avatar_urls()
-    {
-        $files = glob(WISECAMPAIGN_DIR_PATH . 'images/avatars/buyer-*.svg') ?: [];
-        sort($files);
-        return array_map(function ($file) {
-            return WISECAMPAIGN_DIR_URL . 'images/avatars/' . basename($file);
-        }, $files);
-    }
-
-    /**
-     * The same buyer name always gets the same avatar. The admin live preview
-     * (modules/wise-sales-notification/src/preview.js) uses the same djb2 hash, so keep the two in sync.
-     */
-    private function get_avatar_for_name($name, $avatars)
-    {
-        if (empty($avatars)) {
-            return '';
-        }
-        $hash = 5381;
-        foreach (preg_split('//u', (string) $name, -1, PREG_SPLIT_NO_EMPTY) as $char) {
-            $code = function_exists('mb_ord') ? mb_ord($char, 'UTF-8') : ord($char);
-            $hash = (($hash * 33) + $code) & 0xFFFFFFFF;
-        }
-        return $avatars[$hash % count($avatars)];
-    }
-
-    private function get_custom_image_urls($image_ids)
-    {
-        $urls = [];
-        foreach (array_filter(array_map('intval', (array) $image_ids)) as $image_id) {
-            $url = wp_get_attachment_image_url($image_id, 'medium');
-            if ($url) {
-                $urls[] = $url;
-            }
-        }
-        return $urls;
-    }
-
-    /**
-     * Picks the image for a simulated notification based on the "Notification Image" setting.
-     */
-    private function get_virtual_item_image($index, $buyer, $product_image, $context)
-    {
-        if ($context['type'] === 'buyer' && !empty($context['avatars'])) {
-            return ['url' => $this->get_avatar_for_name($buyer, $context['avatars']), 'type' => 'avatar'];
-        }
-        if (!empty($context['custom'])) {
-            return ['url' => $context['custom'][$index % count($context['custom'])], 'type' => 'custom'];
-        }
-        if ($product_image !== '') {
-            return ['url' => $product_image, 'type' => 'product'];
-        }
-        // Custom products have no photo of their own; the buyer's avatar looks better than a placeholder.
-        if (!empty($context['avatars'])) {
-            return ['url' => $this->get_avatar_for_name($buyer, $context['avatars']), 'type' => 'avatar'];
-        }
-        return ['url' => WISECAMPAIGN_DIR_URL . 'images/fe/wc_logo.png', 'type' => 'product'];
     }
 
     /**
@@ -456,8 +380,14 @@ class SalesNotification
         if (empty($notifications)) {
             return;
         }
+        foreach ($notifications as &$notification) {
+            foreach (['product_name', 'buyer', 'location'] as $field) {
+                $notification[$field] = $this->plain_text($notification[$field] ?? '');
+            }
+        }
+        unset($notification);
 
-        $this->enqueue_google_fonts();
+        $this->enqueue_font();
         wp_enqueue_style('wisecampaign-notification-frontend-css', WISECAMPAIGN_DIR_URL . 'includes/css/notification-frontend.css', [], WISECAMPAIGN_VERSION);
 
         $position_css = '';
@@ -474,11 +404,23 @@ class SalesNotification
 
         wp_enqueue_script('wisecampaign-notification-frontend-js', WISECAMPAIGN_DIR_URL . 'includes/js/notification-frontend.js', [], WISECAMPAIGN_VERSION, true);
         // Settings saved before the close button existed do not have its keys yet
-        $settings = (array) $settings + array_intersect_key($this->get_default_settings(), array_flip(['close_button', 'close_hide_hours']));
+        $settings = (array) $settings + array_intersect_key($this->get_default_settings(), array_flip(['close_button', 'close_hide_hours', 'show_credit']));
+        // A template whose add-on is switched off has no styles here
+        if (!in_array($settings['template'] ?? '', $this->get_templates(), true)) {
+            $settings['template'] = 'template_1';
+        }
         wp_localize_script('wisecampaign-notification-frontend-js', 'wiseCampaignFrontend', [
             'settings' => $settings,
             'notifications' => $notifications
         ]);
+
+        /**
+         * Fires after the notification assets are enqueued on a storefront page. Add-ons enqueue the
+         * styles for their templates here.
+         *
+         * @param array $settings Saved settings.
+         */
+        do_action('wisecampaign_sales_notification_enqueued', $settings);
     }
 
     public function render_frontend_container()
@@ -524,147 +466,18 @@ class SalesNotification
         $source = $this->get_source($settings);
         $items = [];
 
-        // Virtual (Simulated) Orders Generator (PRO)
-        if ($source === 'virtual_orders') {
-            if (!$this->is_pro_active()) {
-                return [];
-            }
-
-            $defaults = $this->get_default_settings();
-            $raw_names = !empty($settings['virtual_names']) ? $settings['virtual_names'] : $defaults['virtual_names'];
-            $raw_locations = !empty($settings['virtual_locations']) ? $settings['virtual_locations'] : $defaults['virtual_locations'];
-            $products_mode = $this->get_products_mode($settings);
-            $selected_pids = $settings['virtual_selected_products'] ?? [];
-
-            $names = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $raw_names))));
-            if (empty($names)) {
-                $names = ['Sarah M.', 'Alex K.', 'David R.', 'Emily W.', 'Michael B.'];
-            }
-
-            $locations = array_values(array_filter(array_map('trim', preg_split('/[\r\n]+/', $raw_locations))));
-            if (empty($locations)) {
-                $locations = ['New York, USA', 'London, UK', 'Toronto, Canada', 'Sydney, Australia'];
-            }
-
-            $products = [];
-            if ($products_mode === 'custom_products') {
-                // Typed-in products, no WooCommerce needed.
-            } elseif ($products_mode === 'selected_products' && !empty($selected_pids)) {
-                if (function_exists('wc_get_products')) {
-                    $products = wc_get_products([
-                        'include' => $selected_pids,
-                        'limit'   => count($selected_pids),
-                    ]);
-                }
-            } else {
-                if (function_exists('wc_get_products')) {
-                    $products = wc_get_products([
-                        'limit'   => 15,
-                        'status'  => 'publish',
-                        'orderby' => 'rand',
-                    ]);
-                }
-                if (empty($products) && function_exists('wc_get_products')) {
-                    $products = wc_get_products([
-                        'limit' => 15,
-                    ]);
-                }
-            }
-
-            $time_options = [
-                __('3 minutes ago', 'wisecampaign'),
-                __('7 minutes ago', 'wisecampaign'),
-                __('15 minutes ago', 'wisecampaign'),
-                __('28 minutes ago', 'wisecampaign'),
-                __('45 minutes ago', 'wisecampaign'),
-                __('1 hour ago', 'wisecampaign'),
-                __('2 hours ago', 'wisecampaign'),
-                __('5 hours ago', 'wisecampaign'),
-                __('8 hours ago', 'wisecampaign'),
-                __('14 hours ago', 'wisecampaign'),
-                __('19 hours ago', 'wisecampaign'),
-                __('22 hours ago', 'wisecampaign'),
-                __('1 day ago', 'wisecampaign'),
-                __('2 days ago', 'wisecampaign'),
-                __('3 days ago', 'wisecampaign'),
-            ];
-
-            // Shuffle time options for realistic randomness
-            shuffle($time_options);
-
-            $name_count = count($names);
-            $loc_count = count($locations);
-            $time_count = count($time_options);
-            $total_items = max($name_count, $loc_count, 12);
-
-            $image_context = [
-                'type'    => $settings['virtual_image_type'] ?? 'product',
-                'avatars' => $this->get_avatar_urls(),
-                'custom'  => $this->get_custom_image_urls($settings['virtual_custom_images'] ?? []),
-            ];
-
-            // Everything the notifications can promote, as name / link / photo.
-            $catalog = [];
-            if ($products_mode === 'custom_products') {
-                foreach ($this->parse_custom_products($settings['virtual_custom_products'] ?? '') as $custom) {
-                    $catalog[] = ['name' => $custom['name'], 'url' => $custom['url'], 'image' => ''];
-                }
-            }
-            foreach ($products as $product) {
-                if (!$product) {
-                    continue;
-                }
-                $image_url = wp_get_attachment_url($product->get_image_id());
-                if (empty($image_url) && function_exists('wc_placeholder_img_src')) {
-                    $image_url = wc_placeholder_img_src();
-                }
-                $catalog[] = [
-                    'name'  => $product->get_name(),
-                    'url'   => get_permalink($product->get_id()),
-                    'image' => $image_url ?: WISECAMPAIGN_DIR_URL . 'images/fe/wc_logo.png',
-                ];
-            }
-
-            // Demo items until the WooCommerce store has products. Custom mode shows nothing until products are typed in.
-            if (empty($catalog) && $products_mode !== 'custom_products') {
-                $placeholder = function_exists('wc_placeholder_img_src') ? wc_placeholder_img_src() : '';
-                $demo_items = [
-                    'Premium Wireless Headphones',
-                    'Smart Fitness Watch',
-                    'Ultra-Comfort Sneakers',
-                    'Minimalist Leather Wallet',
-                    'Stainless Steel Water Bottle'
-                ];
-                foreach ($demo_items as $demo_item) {
-                    $catalog[] = ['name' => $demo_item, 'url' => '#', 'image' => $placeholder];
-                }
-            }
-
-            if (empty($catalog)) {
-                return [];
-            }
-
-            $catalog_count = count($catalog);
-            for ($i = 0; $i < $total_items; $i++) {
-                $entry = $catalog[$i % $catalog_count];
-                $buyer = $names[$i % $name_count];
-                $image = $this->get_virtual_item_image($i, $buyer, $entry['image'], $image_context);
-                $items[] = [
-                    'product_name'  => $entry['name'],
-                    'product_image' => $image['url'],
-                    'product_photo' => $entry['image'],
-                    'image_type'    => $image['type'],
-                    'product_url'   => $entry['url'],
-                    'buyer'         => $buyer,
-                    'time'          => $time_options[$i % $time_count],
-                    'location'      => $locations[$i % $loc_count],
-                    'is_virtual'    => true,
-                ];
-            }
-
-            return $items;
+        if (!in_array($source, ['recent_orders', 'selected_orders'], true)) {
+            /**
+             * Builds the notifications for an add-on's source (see wisecampaign_sales_notification_sources).
+             * Each item: product_name, product_image, product_url, buyer, time, location; optional
+             * image_type ('product', 'custom' or 'avatar') and is_virtual (shown in order, never shuffled).
+             *
+             * @param array  $items    Notifications to show.
+             * @param string $source   The source id.
+             * @param array  $settings Saved settings.
+             */
+            return (array) apply_filters('wisecampaign_sales_notification_items', [], $source, is_array($settings) ? $settings : []);
         }
-
 
         if (!class_exists('WooCommerce') || !function_exists('wc_placeholder_img_src')) {
             return [];
@@ -717,7 +530,12 @@ class SalesNotification
 
     private function get_default_settings()
     {
-        return [
+        /**
+         * Filters the default settings. Add-ons add defaults for their own settings.
+         *
+         * @param array $defaults Default settings.
+         */
+        return apply_filters('wisecampaign_sales_notification_defaults', [
             // Off until the store owner designs it and switches it on
             'enabled' => '0',
             'template' => 'template_1',
@@ -728,18 +546,11 @@ class SalesNotification
             'border_radius' => 10,
             'image_radius' => 10,
             'font_family' => 'Poppins',
-            'hide_branding' => '0',
+            'show_credit' => '0',
             'random_show' => '0',
 
             'source' => 'recent_orders',
             'selected_orders' => [],
-            'virtual_names' => "Sarah M., Alex K., David R., Emily W., Michael B., Jessica T., James H., Olivia P., Daniel S., Sophia L.",
-            'virtual_locations' => "New York, USA\nLondon, UK\nToronto, Canada\nSydney, Australia\nBerlin, Germany\nParis, France\nLos Angeles, USA\nMadrid, Spain",
-            'virtual_products_mode' => 'all_products',
-            'virtual_selected_products' => [],
-            'virtual_custom_products' => '',
-            'virtual_image_type' => 'product',
-            'virtual_custom_images' => [],
             'visibility' => 'all_pages',
             'specific_pages' => [],
             'loop' => '1',
@@ -748,17 +559,15 @@ class SalesNotification
             // A close button on each popup; after closing, the shopper sees none for this many hours (0: that page only)
             'close_button' => '1',
             'close_hide_hours' => 24
-        ];
+        ]);
     }
 
-    private function enqueue_google_fonts()
+    /** The popup's font, bundled with the plugin: visitors' browsers do not contact Google */
+    private function enqueue_font()
     {
         $font_family = $this->get_option('font_family', 'Poppins');
-        $font_families = ['Poppins', 'Roboto', 'Open Sans', 'Lato'];
-
-        if (in_array($font_family, $font_families)) {
-            $font_url = 'https://fonts.googleapis.com/css2?family=' . urlencode($font_family) . ':wght@400;600;700&display=swap';
-            wp_enqueue_style('wisecampaign-google-font-' . sanitize_key($font_family), $font_url, [], null);
+        if (in_array($font_family, $this->get_fonts(), true)) {
+            \WISECAMPAIGN\Classes\Fonts::enqueue($font_family);
         }
     }
 }

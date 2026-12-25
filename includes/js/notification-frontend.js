@@ -33,8 +33,32 @@
         return;
     }
 
+    // Items marked is_virtual (wiseCampaign Pro's simulated orders) follow the admin's Buyer Names list
+    // in order, and pick up on the next page where this one stopped (they arrive in that order).
+    const NEXT_KEY = 'wisecampaign_notification_next';
+    const isSerial = notifications.some((n) => n.is_virtual);
+    const shuffle = settings.random_show === '1' && !isSerial;
+
+    function storedNext() {
+        try {
+            const next = parseInt(window.localStorage.getItem(NEXT_KEY), 10);
+            return next > 0 ? next % notifications.length : 0;
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    function rememberNext(next) {
+        try {
+            window.localStorage.setItem(NEXT_KEY, String(next % notifications.length));
+        } catch (e) {
+            // storage blocked: the next page starts from the first buyer again
+        }
+    }
+
     let currentIndex = 0;
-    let notificationQueue = [...notifications];
+    const startAt = isSerial && !isPreview ? storedNext() : 0;
+    let notificationQueue = [...notifications.slice(startAt), ...notifications.slice(0, startAt)];
     let closed = false;
     let timer = null;
 
@@ -68,7 +92,7 @@
         container.classList.add(positionClass);
     }
 
-    if (settings.random_show === '1') {
+    if (shuffle) {
         notificationQueue.sort(() => Math.random() - 0.5);
     }
 
@@ -83,7 +107,7 @@
             if (settings.loop === '1') {
                 currentIndex = 0;
                 // Re-randomize if the option is enabled
-                if (settings.random_show === '1') {
+                if (shuffle) {
                     notificationQueue.sort(() => Math.random() - 0.5);
                 }
             } else {
@@ -149,7 +173,7 @@
           <div class="notification-footer">
             <p class="timestamp">${esc(timeText)}</p>
 
-            ${settings.hide_branding === '1' ? '' : `
+            ${settings.show_credit !== '1' ? '' : `
             <p class="brand-credit">
               <a 
                 href="https://wisemattic.com/wisecampaign/" 
@@ -183,6 +207,9 @@
         }
         container.classList.add('show');
         trackQueue.push(['socialproof', 'view']);
+        if (isSerial && !isPreview) {
+            rememberNext(startAt + currentIndex + 1);
+        }
 
         const displayTime = (parseInt(settings.display_time, 10) || 5) * 1000;
         const delayTime = (parseInt(settings.delay_time, 10) || 5) * 1000;

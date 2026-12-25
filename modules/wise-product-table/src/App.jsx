@@ -4,9 +4,7 @@ import {
     ArrowDown,
     ArrowLeft,
     ArrowUp,
-    CheckCircle2,
     Copy,
-    Crown,
     ExternalLink,
     Filter,
     Hash,
@@ -22,17 +20,16 @@ import {
     Search,
     ShoppingCart,
     Smartphone,
-    Sparkles,
     Table2,
     Trash2,
 } from 'lucide-react';
 import ProductTable from './ProductTable.jsx';
 import { CheckList, ColorRow, FieldLabel, Hint, Notice, NumberRow, OptionCard, SectionTitle, SliderRow, TextArea, Toast, Toggle, ToggleRow } from './components/ui.jsx';
-import { BULK_OPTIONS, COLUMNS, SORT_OPTIONS, SOURCES, TEMPLATES, newTable } from './options.js';
+import { COLUMNS, SORT_OPTIONS, SOURCES, newTable } from './options.js';
 import PerformanceCard from '../../shared/PerformanceCard.jsx';
+import { useExtension } from '../../shared/extensions.js';
 
 const FEATURE_REQUEST_URL = 'https://wisecampaign.canny.io/feature-requests';
-const PRICING_URL = 'https://wisemattic.com/wisecampaign/pricing';
 
 const api = (path) => `${window.wiseModuleData?.apiUrl || '/wp-json/wisecampaign/v1/'}product-table/${path}`;
 const apiHeaders = (json = false) => {
@@ -76,22 +73,25 @@ const copyText = async (text) => {
     return copied;
 };
 
-const sourceSummary = (table, store) => {
-    const names = (ids, list) => ids.map((id) => list.find((x) => x.id === id)?.name).filter(Boolean);
-    switch (table.source) {
-        case 'categories': return `Categories: ${names(table.categories, store.categories).join(', ') || 'none picked'}`;
-        case 'tags': return `Tags: ${names(table.tags, store.tags).join(', ') || 'none picked'}`;
-        case 'products': return `${table.products.length} chosen product${table.products.length === 1 ? '' : 's'}`;
-        default: return 'All products';
+// `sources`: product sources add-ons register ({ id, label, Picker, summary(table, store), missing(table, store) })
+const sourceSummary = (table, store, sources = []) => {
+    const extra = sources.find((src) => src.id === table.source);
+    if (extra) return extra.summary(table, store);
+    if (table.source === 'categories') {
+        const names = table.categories.map((id) => store.categories.find((x) => x.id === id)?.name).filter(Boolean);
+        return `Categories: ${names.join(', ') || 'none picked'}`;
     }
+    return 'All products';
 };
 
-// What a table still needs picked before it can show any products ('category', 'tag', 'product'), or null
-const missingPick = (table, store) => {
-    const known = (ids, list) => ids.some((id) => list.some((x) => x.id === id));
-    if (table.source === 'categories' && !known(table.categories, store.categories)) return 'category';
-    if (table.source === 'tags' && !known(table.tags, store.tags)) return 'tag';
-    if (table.source === 'products' && !table.products.length) return 'product';
+// What a table still needs picked before it can show any products: { noun: 'category', available }, or null.
+// available: the store has something to pick.
+const missingPick = (table, store, sources = []) => {
+    const extra = sources.find((src) => src.id === table.source);
+    if (extra) return extra.missing(table, store);
+    if (table.source === 'categories' && !table.categories.some((id) => store.categories.some((x) => x.id === id))) {
+        return { noun: 'category', available: store.categories.length > 0 };
+    }
     return null;
 };
 
@@ -103,23 +103,6 @@ const isDarkColor = (hex) => {
     const n = parseInt(h, 16);
     return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 110;
 };
-
-// Small drawing of a template for the template cards
-const TemplateSketch = ({ design }) => (
-    <div className="w-full rounded-md overflow-hidden border border-solid" style={{ borderColor: design.border, background: design.rowBg }}>
-        <div className="h-3.5 flex items-center gap-1 px-1.5" style={{ background: design.headerBg }}>
-            <span className="h-1 w-6 rounded-full opacity-70" style={{ background: design.headerText }} />
-            <span className="h-1 w-4 rounded-full opacity-70 ml-auto" style={{ background: design.headerText }} />
-        </div>
-        {[0, 1, 2].map((i) => (
-            <div key={i} className="h-4 flex items-center gap-1.5 px-1.5 border-0 border-t border-solid" style={{ borderColor: design.border, background: i % 2 && design.striped ? design.rowAltBg : design.rowBg }}>
-                <span className="w-2.5 h-2.5 rounded-sm opacity-30" style={{ background: design.text }} />
-                <span className="h-1 w-8 rounded-full" style={{ background: design.link }} />
-                <span className="h-2 w-5 ml-auto" style={{ background: design.accent, borderRadius: design.radius === 'pill' ? 99 : design.radius === 'square' ? 0 : 2 }} />
-            </div>
-        ))}
-    </div>
-);
 
 export default function App() {
     const [data, setData] = useState(null);
@@ -134,18 +117,21 @@ export default function App() {
     const [previewId, setPreviewId] = useState(null);
     const [previewProducts, setPreviewProducts] = useState([]);
     const [previewLoading, setPreviewLoading] = useState(false);
-    const [showProModal, setShowProModal] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(null);
+
+    // Add-ons (wiseCampaign Pro) register more: sources, columns (also used by ProductTable), newTable,
+    // BuyingOptions, SearchOptions, searchTitle, DesignTab, LabelsPanel
+    const ext = useExtension('wise-product-table');
+    const extSources = ext.sources || [];
 
     const closeToast = useCallback(() => setToast(null), []);
     const isEnabled = !!settings?.isActive;
-    const licenseActive = !!data?.licenseActive;
     const isDirty = status === 'ready' && snapshot(settings) !== saved;
 
     const loadSettings = useCallback(async () => {
         setStatus('loading');
         try {
-            // Some hosts cache REST responses; always ask the server for fresh settings and license status.
+            // Some hosts cache REST responses; always ask the server for fresh settings.
             const res = await fetch(api('settings'), { headers: apiHeaders(), cache: 'no-store' });
             const payload = await res.json();
             if (!res.ok) throw new Error(payload?.message);
@@ -177,7 +163,7 @@ export default function App() {
     const previewTable = settings?.tables.find((t) => t.id === (editingId ?? previewId)) || settings?.tables[0];
 
     // The preview asks the server for the products of the table as it is being edited
-    const previewKey = previewTable ? JSON.stringify({ ...previewTable, name: '', columns: [], showQty: 0, bulkCart: '', showSearch: 0, showFilters: 0, perPage: 0 }) : '';
+    const previewKey = previewTable ? JSON.stringify({ ...previewTable, name: '', columns: [], showQty: 0, showSearch: 0, perPage: 0 }) : '';
     useEffect(() => {
         if (!previewTable) return undefined;
         setPreviewLoading(true);
@@ -217,10 +203,6 @@ export default function App() {
     };
 
     const toggleEnabled = async () => {
-        if (!isEnabled && !licenseActive) {
-            setShowProModal(true);
-            return;
-        }
         const next = !isEnabled;
         setSettings((s) => ({ ...s, isActive: next }));
         try {
@@ -236,7 +218,8 @@ export default function App() {
 
     const addTable = () => {
         const id = Math.max(0, ...settings.tables.map((t) => t.id)) + 1;
-        setSettings((s) => ({ ...s, tables: [...s.tables, newTable(id)] }));
+        const table = ext.newTable ? ext.newTable(newTable(id)) : newTable(id);
+        setSettings((s) => ({ ...s, tables: [...s.tables, table] }));
         setEditingId(id);
         setPreviewId(id);
     };
@@ -284,6 +267,11 @@ export default function App() {
     const editing = s.tables.find((t) => t.id === editingId);
     const isMobile = device === 'mobile';
     const darkPage = isDarkColor(s.design.rowBg);
+    // Shared with add-on panels so they look like the rest of the app
+    const ui = { CheckList, ColorRow, FieldLabel, Hint, Notice, NumberRow, OptionCard, SectionTitle, SliderRow, TextArea, Toggle, ToggleRow };
+    const allSources = [...SOURCES, ...extSources];
+    const allColumns = [...COLUMNS, ...(ext.columns || []).map((c) => ({ id: c.id, label: c.label }))];
+    const columnLabel = (id) => allColumns.find((c) => c.id === id)?.label;
 
     const tableEditor = (t) => (
         <div className="space-y-6 wpt-fade-in">
@@ -312,7 +300,7 @@ export default function App() {
             <section className="space-y-2">
                 <SectionTitle>Products</SectionTitle>
                 <div className="grid grid-cols-2 gap-1.5">
-                    {SOURCES.map((src) => (
+                    {allSources.map((src) => (
                         <OptionCard key={src.id} selected={t.source === src.id} onClick={() => updateTable(t.id, { source: src.id })} className="!justify-center py-2.5">
                             {src.label}
                         </OptionCard>
@@ -327,26 +315,11 @@ export default function App() {
                         searchPlaceholder="Search categories…"
                     />
                 )}
-                {t.source === 'tags' && (
-                    <CheckList
-                        items={store.tags.map((c) => ({ id: c.id, label: c.name, meta: String(c.count) }))}
-                        selected={t.tags}
-                        onChange={(ids) => updateTable(t.id, { tags: ids })}
-                        emptyText="Your store has no product tags yet, so this table can't show any products. Choose another source."
-                        searchPlaceholder="Search tags…"
-                    />
-                )}
-                {t.source === 'products' && (
-                    <CheckList
-                        items={store.products.map((p) => ({ id: p.id, label: p.name }))}
-                        selected={t.products}
-                        onChange={(ids) => updateTable(t.id, { products: ids })}
-                        emptyText="Your store has no published products yet, so this table can't show any."
-                        searchPlaceholder="Search products…"
-                    />
-                )}
-                {missingPick(t, store) && store[{ category: 'categories', tag: 'tags', product: 'products' }[missingPick(t, store)]].length > 0 && (
-                    <Notice>Pick at least one {missingPick(t, store)}. Until you do, this table shows no products.</Notice>
+                {extSources.filter((src) => src.id === t.source).map((src) => (
+                    <src.Picker key={src.id} table={t} store={store} updateTable={updateTable} ui={ui} />
+                ))}
+                {missingPick(t, store, extSources)?.available && (
+                    <Notice>Pick at least one {missingPick(t, store, extSources).noun}. Until you do, this table shows no products.</Notice>
                 )}
                 <ToggleRow title="Only products in stock" icon={<Filter size={14} />} on={t.inStockOnly} onClick={() => updateTable(t.id, { inStockOnly: !t.inStockOnly })} />
                 <NumberRow label="Most products to load" value={t.limit} min={1} max={500} unit="" onChange={(v) => updateTable(t.id, { limit: v })} />
@@ -355,29 +328,35 @@ export default function App() {
             <section className="space-y-2">
                 <SectionTitle>Columns</SectionTitle>
                 <div className="border border-solid border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
-                    {[...t.columns, ...COLUMNS.map((c) => c.id).filter((id) => !t.columns.includes(id))].map((id) => {
+                    {(() => {
+                        // Saved columns nobody here knows (an add-on that is off) stay saved, but are not listed
+                        const shown = t.columns.filter((id) => columnLabel(id));
+                        return [...shown, ...allColumns.map((c) => c.id).filter((id) => !t.columns.includes(id))].map((id) => ({ id, shown }));
+                    })().map(({ id, shown }) => {
                         const on = t.columns.includes(id);
-                        const index = t.columns.indexOf(id);
+                        const index = shown.indexOf(id);
                         const move = (dir) => {
                             const cols = [...t.columns];
-                            [cols[index], cols[index + dir]] = [cols[index + dir], cols[index]];
+                            const a = cols.indexOf(id);
+                            const b = cols.indexOf(shown[index + dir]);
+                            [cols[a], cols[b]] = [cols[b], cols[a]];
                             updateTable(t.id, { columns: cols });
                         };
                         return (
                             <div key={id} className={`flex items-center gap-2 px-3 py-2 border-0 border-t border-solid border-slate-100 first:border-t-0 ${on ? 'bg-white' : 'bg-slate-50/70'}`}>
                                 <Toggle
                                     on={on}
-                                    label={COLUMNS.find((c) => c.id === id).label}
+                                    label={columnLabel(id)}
                                     onClick={() => updateTable(t.id, { columns: on ? t.columns.filter((c) => c !== id) : [...t.columns, id] })}
-                                    disabled={on && t.columns.length === 1}
+                                    disabled={on && shown.length === 1}
                                 />
-                                <span className={`flex-1 text-xs font-bold ${on ? 'text-slate-700' : 'text-slate-400'}`}>{COLUMNS.find((c) => c.id === id).label}</span>
+                                <span className={`flex-1 text-xs font-bold ${on ? 'text-slate-700' : 'text-slate-400'}`}>{columnLabel(id)}</span>
                                 {on && (
                                     <span className="flex gap-0.5">
                                         <button type="button" aria-label="Move up" disabled={index === 0} onClick={() => move(-1)} className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30">
                                             <ArrowUp size={12} />
                                         </button>
-                                        <button type="button" aria-label="Move down" disabled={index === t.columns.length - 1} onClick={() => move(1)} className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30">
+                                        <button type="button" aria-label="Move down" disabled={index === shown.length - 1} onClick={() => move(1)} className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30">
                                             <ArrowDown size={12} />
                                         </button>
                                     </span>
@@ -391,27 +370,14 @@ export default function App() {
             <section className={`space-y-2 ${t.columns.includes('buy') ? '' : 'opacity-40 pointer-events-none'}`}>
                 <SectionTitle>Buying</SectionTitle>
                 <ToggleRow title="Quantity box" desc="Next to each Add to cart button" icon={<Hash size={14} />} on={t.showQty} onClick={() => updateTable(t.id, { showQty: !t.showQty })} />
-                <FieldLabel>Add Selected Button</FieldLabel>
-                <div className="flex bg-slate-100 p-0.5 rounded-lg border border-solid border-slate-200/50">
-                    {BULK_OPTIONS.map((o) => (
-                        <button
-                            key={o.id}
-                            type="button"
-                            onClick={() => updateTable(t.id, { bulkCart: o.id })}
-                            className={`flex-1 py-1.5 text-[11px] font-black rounded-md transition-all ${t.bulkCart === o.id ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
-                        >
-                            {o.label}
-                        </button>
-                    ))}
-                </div>
-                <Hint>Shoppers tick products and add them all with one click.</Hint>
+                {ext.BuyingOptions && <ext.BuyingOptions table={t} updateTable={updateTable} ui={ui} />}
                 {!t.columns.includes('buy') && <Hint>Turn on the Buy column to use these.</Hint>}
             </section>
 
             <section className="space-y-2">
-                <SectionTitle>Search, Filters &amp; Order</SectionTitle>
+                <SectionTitle>{ext.searchTitle || 'Search & Order'}</SectionTitle>
                 <ToggleRow title="Search box" icon={<Search size={14} />} on={t.showSearch} onClick={() => updateTable(t.id, { showSearch: !t.showSearch })} />
-                <ToggleRow title="Filters" desc="Category, plus up to 3 attributes such as color or size" icon={<Filter size={14} />} on={t.showFilters} onClick={() => updateTable(t.id, { showFilters: !t.showFilters })} />
+                {ext.SearchOptions && <ext.SearchOptions table={t} updateTable={updateTable} ui={ui} />}
                 <FieldLabel htmlFor="wpt-sort">Default Order</FieldLabel>
                 <select
                     id="wpt-sort"
@@ -428,33 +394,6 @@ export default function App() {
 
     return (
         <div className="flex flex-col h-[calc(100vh-32px)] bg-[#F8FAFC] text-[#1E293B] font-sans overflow-hidden">
-            {showProModal && (
-                <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-slate-900/60 backdrop-blur-md wpt-fade-in p-4">
-                    <div className="bg-white w-full max-w-sm rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] p-8 flex flex-col items-center text-center border border-solid border-slate-100">
-                        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-amber-200" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                            <Crown size={32} />
-                        </div>
-                        <h2 className="m-0 text-2xl font-black text-[#0F172A] tracking-tight mb-2">Unlock Pro Feature</h2>
-                        <p className="m-0 text-slate-500 text-sm font-medium leading-relaxed mb-8">Product Table needs wiseCampaign Pro with an active license.</p>
-                        <div className="flex gap-3 w-full">
-                            <button type="button" onClick={() => setShowProModal(false)} className="flex-1 px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl border border-solid border-slate-200/60">
-                                Cancel
-                            </button>
-                            <a
-                                href={window.wiseModuleData?.pro?.isInstalled ? window.wiseModuleData?.pro?.licensePageUrl : PRICING_URL}
-                                target={window.wiseModuleData?.pro?.isInstalled ? undefined : '_blank'}
-                                rel="noopener noreferrer"
-                                className="flex-1 px-5 py-3 font-bold text-sm rounded-xl shadow-lg shadow-amber-200 flex items-center justify-center gap-2 no-underline"
-                                style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}
-                            >
-                                <span className="font-bold whitespace-nowrap" style={{ color: '#FFFFFF' }}>{window.wiseModuleData?.pro?.isInstalled ? 'Activate License' : 'Upgrade Now'}</span>
-                                <Sparkles size={16} style={{ color: '#FFFFFF' }} />
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            )}
-
             {confirmDelete && (
                 <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-slate-900/60 backdrop-blur-md wpt-fade-in p-4">
                     <div className="bg-white w-full max-w-sm rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] p-8 flex flex-col items-center text-center">
@@ -485,13 +424,6 @@ export default function App() {
                         <Table2 size={14} />
                         Product Table
                     </div>
-                    {licenseActive ? (
-                        <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-wider border border-solid border-emerald-100">
-                            <CheckCircle2 size={12} /> Pro Active
-                        </span>
-                    ) : (
-                        <span className="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider" style={{ backgroundColor: '#FEF3C7', color: '#B45309' }}>Pro Feature</span>
-                    )}
                 </div>
 
                 <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
@@ -549,7 +481,7 @@ export default function App() {
                                 <div>
                                     <div className="text-sm font-black text-slate-700 uppercase tracking-tight">Product Table</div>
                                     <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mt-0.5">
-                                        {isEnabled ? <span className="text-emerald-500">Currently Active</span> : licenseActive ? 'Feature Disabled' : 'Needs Pro License'}
+                                        {isEnabled ? <span className="text-emerald-500">Currently Active</span> : 'Feature Disabled'}
                                     </div>
                                 </div>
                             </div>
@@ -563,7 +495,7 @@ export default function App() {
                     <div className={`flex flex-col flex-1 transition-all duration-300 ${!isEnabled ? 'opacity-40 grayscale pointer-events-none select-none blur-[1px]' : ''}`}>
                         <div className="px-4 pt-4 pb-2">
                             <div className="flex bg-slate-100 p-1 rounded-md">
-                                {['tables', 'design', 'settings'].map((tab) => (
+                                {['tables', ...(ext.DesignTab ? ['design'] : []), 'settings'].map((tab) => (
                                     <button
                                         key={tab}
                                         type="button"
@@ -596,13 +528,13 @@ export default function App() {
                                                     <LayoutList size={14} className="text-blue-600 shrink-0" />
                                                     <span className="text-sm font-black text-[#0F172A] truncate">{t.name}</span>
                                                 </div>
-                                                {missingPick(t, store) ? (
+                                                {missingPick(t, store, extSources) ? (
                                                     <div className="flex items-center gap-1 text-[11px] font-bold text-amber-600 mt-1 truncate">
                                                         <AlertCircle size={12} className="shrink-0" />
-                                                        {sourceSummary(t, store)} · shows no products
+                                                        {sourceSummary(t, store, extSources)} · shows no products
                                                     </div>
                                                 ) : (
-                                                    <div className="text-[11px] font-medium text-slate-400 mt-1 truncate">{sourceSummary(t, store)}</div>
+                                                    <div className="text-[11px] font-medium text-slate-400 mt-1 truncate">{sourceSummary(t, store, extSources)}</div>
                                                 )}
                                             </button>
                                             <div className="flex items-center gap-2 mt-3">
@@ -629,69 +561,8 @@ export default function App() {
                                 </div>
                             ))}
 
-                            {activeTab === 'design' && (
-                                <div className="space-y-6 wpt-fade-in">
-                                    <section className="space-y-2">
-                                        <SectionTitle>Templates</SectionTitle>
-                                        <div className="grid grid-cols-2 gap-2">
-                                            {TEMPLATES.map((tpl) => (
-                                                <button
-                                                    key={tpl.id}
-                                                    type="button"
-                                                    onClick={() => setSettings((prev) => ({ ...prev, template: tpl.id, design: { ...tpl.design } }))}
-                                                    className={`p-2 rounded-lg border border-solid transition-all text-left ${s.template === tpl.id ? 'border-blue-600 bg-blue-50/50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'}`}
-                                                >
-                                                    <TemplateSketch design={tpl.design} />
-                                                    <div className={`mt-1.5 text-xs font-bold ${s.template === tpl.id ? 'text-blue-600' : 'text-slate-700'}`}>{tpl.name}</div>
-                                                    <div className="text-[10px] font-medium text-slate-400 leading-tight">{tpl.desc}</div>
-                                                </button>
-                                            ))}
-                                        </div>
-                                        {s.template === 'custom' && <Hint>Your own colors. Pick a template to start over.</Hint>}
-                                    </section>
-
-                                    <section className="space-y-2">
-                                        <SectionTitle>Header</SectionTitle>
-                                        <ColorRow label="Background" value={s.design.headerBg} onChange={(v) => setDesign('headerBg', v)} />
-                                        <ColorRow label="Text" value={s.design.headerText} onChange={(v) => setDesign('headerText', v)} />
-                                        <SliderRow label="Text Size" value={s.design.headerFontSize} min={10} max={18} onChange={(v) => setDesign('headerFontSize', v)} />
-                                        <ToggleRow title="Uppercase headings" on={s.design.uppercaseHeader} onClick={() => setDesign('uppercaseHeader', !s.design.uppercaseHeader)} />
-                                    </section>
-
-                                    <section className="space-y-2">
-                                        <SectionTitle>Rows</SectionTitle>
-                                        <ColorRow label="Background" value={s.design.rowBg} onChange={(v) => setDesign('rowBg', v)} />
-                                        <ToggleRow title="Striped rows" on={s.design.striped} onClick={() => setDesign('striped', !s.design.striped)} />
-                                        {s.design.striped && <ColorRow label="Stripe Color" value={s.design.rowAltBg} onChange={(v) => setDesign('rowAltBg', v)} />}
-                                        <ColorRow label="Text" value={s.design.text} onChange={(v) => setDesign('text', v)} />
-                                        <ColorRow label="Product Links" value={s.design.link} onChange={(v) => setDesign('link', v)} />
-                                        <SliderRow label="Text Size" value={s.design.fontSize} min={12} max={18} onChange={(v) => setDesign('fontSize', v)} />
-                                    </section>
-
-                                    <section className="space-y-2">
-                                        <SectionTitle>Buttons &amp; Borders</SectionTitle>
-                                        <ColorRow label="Button" value={s.design.accent} onChange={(v) => setDesign('accent', v)} />
-                                        <ColorRow label="Button Text" value={s.design.accentText} onChange={(v) => setDesign('accentText', v)} />
-                                        <ColorRow label="Borders" value={s.design.border === 'transparent' ? '#ffffff' : s.design.border} onChange={(v) => setDesign('border', v)} />
-                                        <ToggleRow title="Lines between columns" on={s.design.verticalBorders} onClick={() => setDesign('verticalBorders', !s.design.verticalBorders)} />
-                                    </section>
-
-                                    <section className="space-y-2">
-                                        <SectionTitle>Shape &amp; Spacing</SectionTitle>
-                                        <FieldLabel>Corners</FieldLabel>
-                                        <div className="grid grid-cols-3 gap-1.5">
-                                            {[['square', 'Square'], ['rounded', 'Rounded'], ['pill', 'Pill']].map(([id, label]) => (
-                                                <OptionCard key={id} selected={s.design.radius === id} onClick={() => setDesign('radius', id)} className="!justify-center">{label}</OptionCard>
-                                            ))}
-                                        </div>
-                                        <FieldLabel>Row Spacing</FieldLabel>
-                                        <div className="grid grid-cols-3 gap-1.5">
-                                            {[['compact', 'Compact'], ['comfortable', 'Comfortable'], ['spacious', 'Spacious']].map(([id, label]) => (
-                                                <OptionCard key={id} selected={s.design.density === id} onClick={() => setDesign('density', id)} className="!justify-center">{label}</OptionCard>
-                                            ))}
-                                        </div>
-                                    </section>
-                                </div>
+                            {activeTab === 'design' && ext.DesignTab && (
+                                <ext.DesignTab s={s} setSettings={setSettings} setDesign={setDesign} ui={ui} />
                             )}
 
                             {activeTab === 'settings' && (
@@ -717,26 +588,7 @@ export default function App() {
                                         ))}
                                     </section>
 
-                                    <section className="space-y-2">
-                                        <SectionTitle>Add Selected</SectionTitle>
-                                        {[
-                                            ['bulkSingular', 'One Item'],
-                                            ['bulkPlural', 'Several Items'],
-                                            ['bulkHint', 'Before Anything Is Ticked'],
-                                        ].map(([key, label]) => (
-                                            <div key={key} className="space-y-1.5">
-                                                <FieldLabel htmlFor={`wpt-l-${key}`}>{label}</FieldLabel>
-                                                <input
-                                                    id={`wpt-l-${key}`}
-                                                    type="text"
-                                                    value={s.labels[key]}
-                                                    onChange={(e) => setLabel(key, e.target.value)}
-                                                    className="w-full bg-white border border-solid border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold outline-none focus:border-blue-500 shadow-sm"
-                                                />
-                                            </div>
-                                        ))}
-                                        <Hint>{'{items}'} is the number of items and {'{total}'} their price.</Hint>
-                                    </section>
+                                    {ext.LabelsPanel && <ext.LabelsPanel s={s} setLabel={setLabel} ui={ui} />}
 
                                     <section className="space-y-2">
                                         <SectionTitle>Search &amp; Empty States</SectionTitle>
@@ -806,11 +658,11 @@ export default function App() {
                         </span>
                     </div>
 
-                    {previewTable && missingPick(previewTable, store) && (
+                    {previewTable && missingPick(previewTable, store, extSources) && (
                         <div className="mx-8 mt-2 flex items-center gap-3 p-3 rounded-xl bg-amber-50 border border-solid border-amber-200 text-xs font-bold text-amber-800">
                             <AlertCircle size={16} className="shrink-0" />
                             <span className="flex-1">
-                                “{previewTable.name}” shows no products on your store: no {missingPick(previewTable, store)} is picked for it.
+                                “{previewTable.name}” shows no products on your store: no {missingPick(previewTable, store, extSources).noun} is picked for it.
                             </span>
                             {editingId !== previewTable.id && (
                                 <button type="button" onClick={() => { setActiveTab('tables'); setEditingId(previewTable.id); }} className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold">
@@ -827,10 +679,10 @@ export default function App() {
                                     <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center"><AlertCircle size={32} /></div>
                                     <h3 className="m-0 text-xl font-black text-[#0F172A] tracking-tight">Product Table Is Off</h3>
                                     <p className="m-0 text-slate-500 text-xs font-medium leading-relaxed">
-                                        {licenseActive ? 'Shortcodes show nothing to shoppers while it is off.' : 'This is a Pro feature. Activate your wiseCampaign Pro license to turn it on.'}
+                                        Shortcodes show nothing to shoppers while it is off.
                                     </p>
                                     <button type="button" onClick={toggleEnabled} className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-200 transition-all active:scale-95 text-xs">
-                                        {licenseActive ? 'Turn On Product Table' : 'Unlock with Pro'}
+                                        Turn On Product Table
                                     </button>
                                 </div>
                             </div>

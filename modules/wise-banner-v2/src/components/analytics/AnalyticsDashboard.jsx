@@ -3,9 +3,7 @@ import {
     ArrowDownRight,
     ArrowUpRight,
     BarChart3,
-    Crown,
     Eye,
-    Lock,
     MousePointerClick,
     RefreshCw,
     Settings2,
@@ -78,33 +76,19 @@ const DeltaBadge = ({ delta, invert = false, days }) => {
     );
 };
 
-const ProLockOverlay = ({ onUnlock, message }) => (
-    <button
-        type="button"
-        onClick={onUnlock}
-        className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 rounded-xl bg-white/70 backdrop-blur-[3px] text-center px-4 cursor-pointer group"
-    >
-        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-            <Crown size={11} /> Pro
-        </span>
-        <span className="text-[11px] font-semibold text-slate-600 group-hover:text-slate-900 transition-colors">{message}</span>
-    </button>
-);
-
-const StatTile = ({ label, value, delta, invert, days, spark, hint, size = 'lg', locked, onUnlock, lockMessage }) => (
+const StatTile = ({ label, value, delta, invert, days, spark, hint, size = 'lg' }) => (
     <div className={`relative bg-white rounded-xl border border-slate-200 ${size === 'lg' ? 'p-5' : 'p-4'}`}>
-        {locked && <ProLockOverlay onUnlock={onUnlock} message={lockMessage} />}
         <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
                 <div className="text-xs font-semibold text-slate-500" title={hint}>{label}</div>
                 <div className={`font-bold text-slate-900 tracking-tight mt-1.5 ${size === 'lg' ? 'text-[28px] leading-8' : 'text-xl'}`}>
-                    {locked ? '•••' : value}
+                    {value}
                 </div>
             </div>
-            {spark && !locked && <Sparkline values={spark} />}
+            {spark && <Sparkline values={spark} />}
         </div>
         <div className="mt-2.5 min-h-[16px]">
-            {!locked && <DeltaBadge delta={delta} invert={invert} days={days} />}
+            <DeltaBadge delta={delta} invert={invert} days={days} />
         </div>
     </div>
 );
@@ -122,7 +106,7 @@ const Card = ({ title, subtitle, actions, children, className = '' }) => (
     </section>
 );
 
-const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
+const AnalyticsDashboard = ({ apiUrl, nonce, templates }) => {
     const [days, setDays] = useState(30);
     const [data, setData] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -197,8 +181,6 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
         return map;
     }, [templates]);
 
-    const proUnlock = (feature) => () => onUpgrade(`${feature} is part of wiseCampaign Pro. Upgrade to see which banners turn into orders.`);
-
     /* ---------- Loading / error / empty ---------- */
     if (!data && isLoading) {
         return (
@@ -227,14 +209,15 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
     const prevCtr = ratio(previous.click, previous.view);
     const conversionRate = ratio(totals.conversion, totals.click);
     const hasAnyData = !!data.trackingSince;
-    const lockOrders = !isPro;
+    // Orders after a banner click come with wiseCampaign Pro (`money` in the report); without it they aren't shown
+    const hasMoney = !!data.money;
     const needsWoo = !hasWooCommerce;
 
     const metrics = [
         { key: 'view', label: 'Impressions', value: r => r.view, axis: formatNumber, display: v => formatNumber(v), integer: true },
         { key: 'click', label: 'Clicks', value: r => r.click, axis: formatNumber, display: v => formatNumber(v), integer: true },
         { key: 'ctr', label: 'CTR', value: r => ratio(r.click, r.view) * 100, axis: v => `${Number(v.toFixed(1))}%`, display: v => `${v.toFixed(1)}%` },
-        { key: 'revenue', label: 'Revenue', value: r => r.revenue, axis: v => formatMoney(v, true), display: v => formatMoney(v), pro: true }
+        ...(hasMoney ? [{ key: 'revenue', label: 'Revenue', value: r => r.revenue, axis: v => formatMoney(v, true), display: v => formatMoney(v), needsWoo: true }] : [])
     ];
     const metric = metrics.find(m => m.key === metricKey) || metrics[0];
 
@@ -245,7 +228,7 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
             { key: 'ctr', label: 'CTR', value: row.view ? formatPercent(row.click / row.view) : '—' },
             { key: 'copy', label: 'Coupon copies', value: formatNumber(row.copy) }
         ];
-        if (isPro && hasWooCommerce) {
+        if (hasMoney && hasWooCommerce) {
             rows.push({ key: 'conversion', label: 'Orders', value: formatNumber(row.conversion) });
             rows.push({ key: 'revenue', label: 'Revenue', value: formatMoney(row.revenue) });
         }
@@ -361,39 +344,37 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
                 ) : (
                     <>
                         {/* Primary KPIs */}
-                        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+                        <div className={`grid grid-cols-2 gap-4 ${hasMoney ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
                             <StatTile label="Impressions" value={formatNumber(totals.view)} delta={getDelta(totals.view, previous.view)} days={days} spark={spark(r => r.view)} hint="Page views that showed the banner" />
                             <StatTile label="Clicks" value={formatNumber(totals.click)} delta={getDelta(totals.click, previous.click)} days={days} spark={spark(r => r.click)} hint="Clicks on the banner button" />
                             <StatTile label="Click-through rate" value={formatPercent(ctr)} delta={getDelta(ctr, prevCtr)} days={days} spark={spark(r => ratio(r.click, r.view))} hint="Clicks ÷ impressions" />
-                            <StatTile
-                                label="Revenue"
-                                value={needsWoo ? '—' : formatMoney(totals.revenue)}
-                                delta={needsWoo ? null : getDelta(totals.revenue, previous.revenue)}
-                                days={days}
-                                spark={needsWoo ? null : spark(r => r.revenue)}
-                                hint={`Paid orders placed within 7 days of a banner click`}
-                                locked={lockOrders}
-                                onUnlock={proUnlock('Revenue tracking')}
-                                lockMessage="Track revenue from banner clicks"
-                            />
+                            {hasMoney && (
+                                <StatTile
+                                    label="Revenue"
+                                    value={needsWoo ? '—' : formatMoney(totals.revenue)}
+                                    delta={needsWoo ? null : getDelta(totals.revenue, previous.revenue)}
+                                    days={days}
+                                    spark={needsWoo ? null : spark(r => r.revenue)}
+                                    hint={`Paid orders placed within 7 days of a banner click`}
+                                />
+                            )}
                         </div>
 
                         {/* Secondary KPIs */}
-                        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+                        <div className={`grid grid-cols-2 gap-4 ${hasMoney ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
                             <StatTile size="sm" label="Unique visitors" value={formatNumber(totals.visitor)} delta={getDelta(totals.visitor, previous.visitor)} days={days} hint="Counted once per browser session" />
                             <StatTile size="sm" label="Coupon copies" value={formatNumber(totals.copy)} delta={getDelta(totals.copy, previous.copy)} days={days} hint="Times the coupon code was copied" />
                             <StatTile size="sm" label="Dismissals" value={formatNumber(totals.close)} delta={getDelta(totals.close, previous.close)} invert days={days} hint="Times visitors closed the banner" />
-                            <StatTile
-                                size="sm"
-                                label="Orders"
-                                value={needsWoo ? '—' : `${formatNumber(totals.conversion)} · ${formatPercent(conversionRate)}`}
-                                delta={needsWoo ? null : getDelta(totals.conversion, previous.conversion)}
-                                days={days}
-                                hint="Attributed paid orders · conversion rate from clicks"
-                                locked={lockOrders}
-                                onUnlock={proUnlock('Order attribution')}
-                                lockMessage="See orders from banner clicks"
-                            />
+                            {hasMoney && (
+                                <StatTile
+                                    size="sm"
+                                    label="Orders"
+                                    value={needsWoo ? '—' : `${formatNumber(totals.conversion)} · ${formatPercent(conversionRate)}`}
+                                    delta={needsWoo ? null : getDelta(totals.conversion, previous.conversion)}
+                                    days={days}
+                                    hint="Attributed paid orders · conversion rate from clicks"
+                                />
+                            )}
                         </div>
 
                         {/* Trend */}
@@ -404,18 +385,17 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
                                 <div className="flex items-center gap-2">
                                     <div className="flex bg-slate-100 p-0.5 rounded-lg" role="group" aria-label="Chart metric">
                                         {metrics.map((m) => {
-                                            const locked = m.pro && (lockOrders || needsWoo);
+                                            const off = m.needsWoo && needsWoo;
                                             return (
                                                 <button
                                                     key={m.key}
                                                     type="button"
-                                                    onClick={() => (locked ? (lockOrders ? proUnlock('Revenue tracking')() : null) : setMetricKey(m.key))}
-                                                    disabled={locked && !lockOrders}
+                                                    onClick={() => setMetricKey(m.key)}
+                                                    disabled={off}
                                                     aria-pressed={metric.key === m.key}
-                                                    className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-md transition-all ${metric.key === m.key ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-800'} ${locked && !lockOrders ? 'opacity-40 cursor-not-allowed' : ''}`}
+                                                    className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-md transition-all ${metric.key === m.key ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-800'} ${off ? 'opacity-40 cursor-not-allowed' : ''}`}
                                                 >
                                                     {m.label}
-                                                    {locked && lockOrders && <Lock size={10} />}
                                                 </button>
                                             );
                                         })}
@@ -443,8 +423,8 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
                                                 <th className="text-right font-bold py-2">CTR</th>
                                                 <th className="text-right font-bold py-2">Copies</th>
                                                 <th className="text-right font-bold py-2">Dismissals</th>
-                                                {isPro && hasWooCommerce && <th className="text-right font-bold py-2">Orders</th>}
-                                                {isPro && hasWooCommerce && <th className="text-right font-bold py-2">Revenue</th>}
+                                                {hasMoney && hasWooCommerce && <th className="text-right font-bold py-2">Orders</th>}
+                                                {hasMoney && hasWooCommerce && <th className="text-right font-bold py-2">Revenue</th>}
                                             </tr>
                                         </thead>
                                         <tbody style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -457,8 +437,8 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
                                                     <td className="py-2 text-right">{row.view ? formatPercent(row.click / row.view) : '—'}</td>
                                                     <td className="py-2 text-right">{formatNumber(row.copy)}</td>
                                                     <td className="py-2 text-right">{formatNumber(row.close)}</td>
-                                                    {isPro && hasWooCommerce && <td className="py-2 text-right">{formatNumber(row.conversion)}</td>}
-                                                    {isPro && hasWooCommerce && <td className="py-2 text-right">{formatMoney(row.revenue)}</td>}
+                                                    {hasMoney && hasWooCommerce && <td className="py-2 text-right">{formatNumber(row.conversion)}</td>}
+                                                    {hasMoney && hasWooCommerce && <td className="py-2 text-right">{formatMoney(row.revenue)}</td>}
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -489,8 +469,8 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
                                                     <th className="text-left font-bold pb-2 pl-4">Impressions</th>
                                                     <th className="text-right font-bold pb-2">Clicks</th>
                                                     <th className="text-right font-bold pb-2">CTR</th>
-                                                    <th className="text-right font-bold pb-2">Orders</th>
-                                                    <th className="text-right font-bold pb-2">Revenue</th>
+                                                    {hasMoney && <th className="text-right font-bold pb-2">Orders</th>}
+                                                    {hasMoney && <th className="text-right font-bold pb-2">Revenue</th>}
                                                 </tr>
                                             </thead>
                                             <tbody style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -528,8 +508,8 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
                                                             </td>
                                                             <td className="py-3 text-right text-slate-700">{formatNumber(row.click)}</td>
                                                             <td className="py-3 text-right text-slate-700">{row.view ? formatPercent(row.click / row.view) : '—'}</td>
-                                                            <td className="py-3 text-right text-slate-700">{lockOrders || needsWoo ? <Lock size={11} className="inline text-slate-300" /> : formatNumber(row.conversion)}</td>
-                                                            <td className="py-3 text-right text-slate-700">{lockOrders || needsWoo ? <Lock size={11} className="inline text-slate-300" /> : formatMoney(row.revenue)}</td>
+                                                            {hasMoney && <td className="py-3 text-right text-slate-700">{needsWoo ? '—' : formatNumber(row.conversion)}</td>}
+                                                            {hasMoney && <td className="py-3 text-right text-slate-700">{needsWoo ? '—' : formatMoney(row.revenue)}</td>}
                                                         </tr>
                                                     );
                                                 })}
@@ -545,29 +525,30 @@ const AnalyticsDashboard = ({ apiUrl, nonce, isPro, templates, onUpgrade }) => {
                             </Card>
                         </div>
 
-                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-                            {/* Funnel */}
-                            <Card title="Conversion funnel" subtitle="From seeing the banner to placing an order" className="xl:col-span-2 relative">
-                                {lockOrders && <ProLockOverlay onUnlock={proUnlock('The conversion funnel')} message="Unlock the full impressions → orders funnel" />}
-                                {needsWoo && !lockOrders ? (
-                                    <p className="m-0 py-6 text-center text-xs text-slate-400">Order tracking needs WooCommerce.</p>
-                                ) : (
-                                    <Funnel
-                                        stages={[
-                                            { label: 'Impressions', value: totals.view },
-                                            { label: 'Clicks', value: totals.click },
-                                            { label: 'Orders', value: lockOrders ? 0 : totals.conversion, hidden: lockOrders }
-                                        ]}
-                                        formatNumber={formatNumber}
-                                        formatPercent={formatPercent}
-                                    />
-                                )}
-                            </Card>
+                        <div className={`grid grid-cols-1 gap-5 ${hasMoney ? 'xl:grid-cols-3' : ''}`}>
+                            {/* Funnel (orders come with wiseCampaign Pro) */}
+                            {hasMoney && (
+                                <Card title="Conversion funnel" subtitle="From seeing the banner to placing an order" className="xl:col-span-2 relative">
+                                    {needsWoo ? (
+                                        <p className="m-0 py-6 text-center text-xs text-slate-400">Order tracking needs WooCommerce.</p>
+                                    ) : (
+                                        <Funnel
+                                            stages={[
+                                                { label: 'Impressions', value: totals.view },
+                                                { label: 'Clicks', value: totals.click },
+                                                { label: 'Orders', value: totals.conversion }
+                                            ]}
+                                            formatNumber={formatNumber}
+                                            formatPercent={formatPercent}
+                                        />
+                                    )}
+                                </Card>
+                            )}
 
                             <Card title="How it's measured">
                                 <ul className="m-0 p-0 list-none space-y-2.5 text-[11px] text-slate-500 leading-relaxed">
                                     <li className="flex gap-2"><Eye size={14} className="text-slate-400 shrink-0 mt-0.5" /> An impression is a page view that showed the banner, or an exit popup that opened. Bots are ignored.</li>
-                                    <li className="flex gap-2"><MousePointerClick size={14} className="text-slate-400 shrink-0 mt-0.5" /> Clicks count the banner button. Orders count when a visitor buys within 7 days of clicking.</li>
+                                    <li className="flex gap-2"><MousePointerClick size={14} className="text-slate-400 shrink-0 mt-0.5" /> Clicks count the banner button.{hasMoney && ' Orders count when a visitor buys within 7 days of clicking.'}</li>
                                     <li className="flex gap-2"><TrendingUp size={14} className="text-slate-400 shrink-0 mt-0.5" /> Only daily totals are stored on your own server. No personal data, no third-party services.</li>
                                 </ul>
                             </Card>

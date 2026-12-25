@@ -48,8 +48,11 @@ class BlocksIntegration implements IntegrationInterface
     {
         return [
             'i18n' => [
+                /* translators: 1: points, for example "250 points", 2: their value in money */
                 'have'    => __('You have %1$s worth %2$s.', 'wisecampaign'),
+                /* translators: 1: points, 2: their value in money */
                 'upTo'    => __('Up to %1$s (%2$s) on this order.', 'wisecampaign'),
+                /* translators: 1: points, 2: the discount in money */
                 'using'   => __('Using %1$s (−%2$s)', 'wisecampaign'),
                 'use'     => __('Use points', 'wisecampaign'),
                 'remove'  => __('Remove', 'wisecampaign'),
