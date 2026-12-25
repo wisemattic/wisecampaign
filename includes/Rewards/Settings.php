@@ -9,8 +9,9 @@ if (!defined('ABSPATH')) {
 /**
  * wiseRewards settings: one option, read through get() and written through save().
  *
- * The Pro keys (referral, birthday, tiers, campaigns) live here too, so the admin app saves
- * everything in one request; only wiseCampaign Pro acts on them.
+ * Add-ons keep their own keys in the same option (wiseCampaign Pro: referral, birthday, tiers,
+ * campaigns) through the wiserewards_settings_defaults and wiserewards_settings_sanitize filters,
+ * so the admin app saves everything in one request.
  */
 class Settings
 {
@@ -20,7 +21,7 @@ class Settings
 
     public static function defaults()
     {
-        return [
+        $defaults = [
             'enabled'            => false,
             'programName'        => __('Reward Points', 'wisecampaign'),
             'pointLabel'         => __('point', 'wisecampaign'),
@@ -63,21 +64,14 @@ class Settings
             // Expiry: the balance expires after this many months without earning or spending
             'expiryEnabled'      => false,
             'expiryMonths'       => 12,
-
-            // Pro
-            'referralEnabled'    => false,
-            'referrerPoints'     => 500,
-            'friendPoints'       => 200,
-            'birthdayEnabled'    => false,
-            'birthdayPoints'     => 200,
-            'tiersEnabled'       => false,
-            'tiers'              => [
-                ['name' => __('Bronze', 'wisecampaign'), 'min' => 0, 'multiplier' => 1],
-                ['name' => __('Silver', 'wisecampaign'), 'min' => 1000, 'multiplier' => 1.25],
-                ['name' => __('Gold', 'wisecampaign'), 'min' => 5000, 'multiplier' => 1.5],
-            ],
-            'campaigns'          => [],
         ];
+
+        /**
+         * Default values of the settings add-ons keep in the wiseRewards option.
+         *
+         * @param array $defaults The free plugin's defaults.
+         */
+        return (array) apply_filters('wiserewards_settings_defaults', $defaults);
     }
 
     /**
@@ -87,7 +81,12 @@ class Settings
     {
         if (self::$cache === null) {
             $saved = get_option(self::OPTION, []);
-            self::$cache = array_merge(self::defaults(), is_array($saved) ? $saved : []);
+            $settings = array_merge(self::defaults(), is_array($saved) ? $saved : []);
+            // Add-ons add their defaults on plugins_loaded, so nothing is cached before then
+            if (!did_action('plugins_loaded') || doing_action('plugins_loaded')) {
+                return $key === null ? $settings : ($settings[$key] ?? null);
+            }
+            self::$cache = $settings;
         }
         return $key === null ? self::$cache : (self::$cache[$key] ?? null);
     }
@@ -101,6 +100,9 @@ class Settings
         if (!$with_status) {
             $settings['enabled'] = (bool) self::get('enabled');
         }
+        // Keys of an add-on that isn't active right now are kept as they are
+        $saved = get_option(self::OPTION, []);
+        $settings += is_array($saved) ? $saved : [];
         update_option(self::OPTION, $settings);
         self::$cache = null;
         return self::get();
@@ -165,68 +167,16 @@ class Settings
             'accountTab'         => $bool('accountTab'),
             'expiryEnabled'      => $bool('expiryEnabled'),
             'expiryMonths'       => $int('expiryMonths', 1, 120),
-            'referralEnabled'    => $bool('referralEnabled'),
-            'referrerPoints'     => $int('referrerPoints', 0, 1000000),
-            'friendPoints'       => $int('friendPoints', 0, 1000000),
-            'birthdayEnabled'    => $bool('birthdayEnabled'),
-            'birthdayPoints'     => $int('birthdayPoints', 0, 1000000),
-            'tiersEnabled'       => $bool('tiersEnabled'),
         ];
 
-        // Tiers: unique names, sorted by the lifetime points they need; the first always starts at 0
-        $tiers = [];
-        foreach (array_slice((array) ($in['tiers'] ?? $d['tiers']), 0, 10) as $tier) {
-            if (!is_array($tier)) {
-                continue;
-            }
-            $name = mb_substr(trim(sanitize_text_field((string) ($tier['name'] ?? ''))), 0, 40);
-            if ($name === '') {
-                continue;
-            }
-            $tiers[] = [
-                'name'       => $name,
-                'min'        => max(0, min(100000000, (int) ($tier['min'] ?? 0))),
-                'multiplier' => round(max(0.1, min(10, (float) ($tier['multiplier'] ?? 1))), 2),
-            ];
-        }
-        usort($tiers, function ($a, $b) {
-            return $a['min'] <=> $b['min'];
-        });
-        if ($tiers) {
-            $tiers[0]['min'] = 0;
-        }
-        $out['tiers'] = $tiers ?: $d['tiers'];
-
-        // Campaigns: a points multiplier between two dates (Y-m-d, store time zone, end inclusive)
-        $campaigns = [];
-        foreach (array_slice((array) ($in['campaigns'] ?? []), 0, 20) as $campaign) {
-            if (!is_array($campaign)) {
-                continue;
-            }
-            $start = self::date($campaign['start'] ?? '');
-            $end = self::date($campaign['end'] ?? '');
-            if (!$start || !$end || $end < $start) {
-                continue;
-            }
-            $campaigns[] = [
-                'id'         => sanitize_key($campaign['id'] ?? '') ?: 'c' . wp_generate_password(8, false, false),
-                'name'       => mb_substr(trim(sanitize_text_field((string) ($campaign['name'] ?? ''))), 0, 60) ?: __('Bonus points', 'wisecampaign'),
-                'multiplier' => round(max(1, min(10, (float) ($campaign['multiplier'] ?? 2))), 2),
-                'start'      => $start,
-                'end'        => $end,
-                'active'     => filter_var($campaign['active'] ?? true, FILTER_VALIDATE_BOOLEAN),
-            ];
-        }
-        $out['campaigns'] = $campaigns;
-
-        return $out;
-    }
-
-    private static function date($value)
-    {
-        $value = is_string($value) ? trim($value) : '';
-        $date = \DateTime::createFromFormat('!Y-m-d', $value);
-        return $date && $date->format('Y-m-d') === $value ? $value : '';
+        /**
+         * Sanitizes the settings add-ons keep in the wiseRewards option.
+         *
+         * @param array $out      The sanitized free settings.
+         * @param array $in       The raw payload from the admin app.
+         * @param array $defaults All defaults, add-ons' included.
+         */
+        return (array) apply_filters('wiserewards_settings_sanitize', $out, $in, $d);
     }
 
     /**
@@ -235,12 +185,6 @@ class Settings
     public static function is_active()
     {
         return (bool) self::get('enabled') && function_exists('WC');
-    }
-
-    public static function is_pro()
-    {
-        return class_exists('\WISECAMPAIGNPRO\Classes\ProPluginLicense')
-            && \WISECAMPAIGNPRO\Classes\ProPluginLicense::getInstance()->is_activated();
     }
 
     /**

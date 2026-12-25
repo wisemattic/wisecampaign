@@ -1,46 +1,43 @@
-=== wiseCampaign – WooCommerce Side Cart, BOGO Discounts, Countdown Timer & Exit Intent Popup ===
+=== wiseCampaign – Side Cart, Countdown Timer, Exit Intent Popup & Loyalty Points for WooCommerce ===
 Contributors: wisemattic, mehadi13
-Tags: side cart, loyalty program, bogo, countdown timer, exit intent popup
-Requires at least: 5.8
-Tested up to: 7.1
+Tags: side cart, countdown timer, exit intent popup, points and rewards, free shipping bar
+Requires at least: 6.2
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 WC requires at least: 4.0
-WC tested up to: 11.2
+WC tested up to: 11.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
 
-Increase WooCommerce average order value with a side cart, loyalty points & rewards, BOGO discounts, countdown timers and exit popups.
+Increase WooCommerce average order value (AOV): side cart, free shipping bar, countdown timer, exit intent popup, loyalty points and sales popups.
 
 == Description ==
 
-**wiseCampaign** is a WooCommerce marketing plugin that helps you increase average order value (AOV) and turn more visitors into buyers. Give shoppers a side cart with a free shipping progress bar, run flash sales with a countdown timer bar, show live stock and sales popups, win back leaving visitors with an exit-intent coupon popup, and bring customers back with a points and rewards loyalty program. With Pro, add automatic BOGO, bulk pricing, bundle and spend-based discounts. No coding needed.
-
-Whether you run Black Friday sales, seasonal promotions, or daily flash deals, wiseCampaign equips your WooCommerce store with battle-tested conversion tools.
+**wiseCampaign** is an all-in-one WooCommerce sales booster that helps you increase average order value (AOV) and conversion rate. Add a side cart (cart drawer) with a free shipping progress bar, run flash sales with a countdown timer bar, win back leaving visitors with an exit intent coupon popup, and create urgency with low stock bars and recent sales popups. Then bring customers back with a loyalty program and reward points. Automatic discounts, a Buy Now button, product tables and product videos are included too. With Pro, add BOGO, bulk pricing, bundle and spend-based discounts. No coding needed.
 
 = Watch Quick Overview =
 [youtube https://youtu.be/5ni6b6IdEjE]
 
 = Key Features at a Glance =
-* **wiseCart (WooCommerce Side Cart)** – Slide-out side cart with a free shipping and reward progress bar, savings and checkout right inside the cart.
-* **BOGO & Bulk Discounts (Pro)** – 7 automatic WooCommerce discount types: buy one get one (BOGO), bulk pricing, bundles, spend & save, next-order coupons and more. No coupon codes needed.
-* **wiseBanner (Countdown Timer Bar)** – Sticky top/bottom flash sale banners with real-time countdown timers, click-to-copy coupons, CTA buttons, seasonal templates and built-in analytics.
-* **Exit-Intent Popup** – Show a last-chance coupon popup when visitors are about to leave, on desktop and mobile. 26 ready-made designs, once per visit, never on checkout.
-* **wiseRewards (Points & Rewards)** – A WooCommerce loyalty program: points for signups, purchases and product reviews that customers spend in the cart and at checkout. Referrals, birthdays, VIP tiers and double points campaigns in Pro.
-* **StockBar (Scarcity Trigger)** – 5 stock bar templates that show items left and sold on product and shop pages, to create purchase urgency and FOMO.
-* **Direct Checkout** – A one-click Buy Now button that skips the cart and takes shoppers straight to checkout.
-* **Live Sales Notifications** – Real-time social proof popups showing recent customer orders to build instant buyer trust.
-* **WiseVideo Commerce (Pro)** – Product videos in the WooCommerce product gallery and a row of shoppable vertical reels under Add to Cart.
-* **Wise Product Table (Pro)** – Display products in responsive tables with search, filters and bulk add to cart.
+* **wiseCart – WooCommerce Side Cart:** a slide-out cart drawer with a free shipping progress bar, reward goals, savings and checkout inside the cart.
+* **Discount Manager – Automatic Discounts:** a percentage or fixed amount off products, categories or the whole store, without coupon codes, with sale badges and cart notices. Pro adds BOGO (buy one get one), bulk pricing, bundles, spend & save and next-order coupons.
+* **wiseBanner – Countdown Timer Bar:** a flash sale announcement bar with a real-time countdown timer, click-to-copy coupon, CTA button and analytics. Pro adds bottom and sticky bars, seasonal templates, effects and button animations.
+* **Exit Intent Popup:** a last-chance coupon popup when visitors are about to leave, on desktop and mobile. Once per visit, never on checkout. 5 designs free, 26 with Pro.
+* **wiseRewards – Points & Rewards:** a WooCommerce loyalty program. Customers earn reward points for signups, purchases and reviews and spend them in the cart and at checkout. Pro adds referrals, birthdays, VIP tiers and double points campaigns.
+* **StockBar – Low Stock Scarcity Bar:** "Only 5 left" stock countdown bars on product and shop pages that create urgency and FOMO.
+* **Direct Checkout – Buy Now Button:** a one-click Buy Now button that skips the cart and goes straight to checkout.
+* **Sales Notification – Recent Sales Popup:** social proof popups that show recent orders and build buyer trust.
+* **WiseVideo Commerce – Product Video Gallery:** product videos in the WooCommerce gallery with a Buy Now card. Pro adds shoppable video reels under Add to Cart.
+* **Wise Product Table – Quick Order Form:** responsive product tables with search, sorting and quick add to cart. Pro adds filters, bulk add to cart, more columns and table designs.
 
 = How wiseCampaign Increases Average Order Value =
 * **Free shipping progress bar:** the side cart shows "Add $12.00 more to get Free shipping" from your WooCommerce free shipping minimum, so shoppers add one more item instead of leaving.
 * **Quantity deals (Pro):** BOGO, "3 for $45" bundles and bulk pricing tiers make the second and third item the obvious choice.
 * **Spend goals (Pro):** "Spend $100, get 10% off" and next-order coupons reward bigger and repeat orders.
-* **Urgency and trust:** countdown timers, stock bars, sales popups and exit-intent coupons turn more visits into orders.
-* **Repeat orders:** wiseRewards points give customers a reason to come back, and "You'll earn 120 points with this order" nudges them to add more.
-* **Proof in numbers (Pro):** Analytics compares the average order value of orders that used wiseCampaign with your other orders.
+* **Urgency and trust:** countdown timers, stock bars, sales popups and exit intent coupons turn more visits into orders.
+* **Repeat orders:** reward points bring customers back, and "You'll earn 120 points with this order" nudges them to add more.
 
 ---
 
@@ -51,144 +48,141 @@ Whether you run Black Friday sales, seasonal promotions, or daily flash deals, w
 
 == Why Choose wiseCampaign Over Other Plugins? ==
 
-* **All-in-One Marketing Suite:** Replace 5 to 6 separate plugins (Notification Popup, Exit-Intent Popup, Countdown Bar, Stock Scarcity, Direct Checkout, Points & Rewards) with one clean plugin.
-* **Lightweight:** Modules you turn off on the Getting Started page are not loaded at all, and scoped styles help avoid theme conflicts.
-* **Display Rules:** Show the banner sitewide or only on the pages you pick (Pro), place StockBar and Buy Now on shop or product pages, and turn the exit popup on or off for phones.
-* **Visual Editors with Live Preview:** Match your store branding with a live desktop and mobile preview in every module. No code needed.
+* **One plugin instead of six:** side cart, countdown timer bar, exit intent popup, sales notifications, stock scarcity bar, Buy Now button and points & rewards, with one settings style.
+* **Lightweight:** modules you turn off on the Getting Started page are not loaded at all, and scoped styles help avoid theme conflicts.
+* **Display rules:** show the banner sitewide or only on the pages you pick (Pro), place StockBar and Buy Now on shop or product pages, and turn the exit popup on or off for phones.
+* **Visual editors with live preview:** match your store branding with a desktop and mobile preview in every module.
 
 ---
 
 == Deep Dive into Core Modules ==
 
-### 1. wiseBanner - Smart Announcement & Flash Sale Bar
-* Customizable top or bottom notification bars.
-* Built-in urgency countdown timer for limited-time offers.
-* "Click-to-Copy" coupon code functionality with toast feedback.
-* Show it sitewide, or only on the home page and the pages you pick (Pro).
-* Template gallery with live previews, including animated Flash Sale, Halloween, Black Friday, Christmas, New Year, Valentine's Day and Eid collections (Pro). Every template has a matching exit-intent popup design.
-* Built-in banner analytics: impressions, clicks, click-through rate, coupon copies and dismissals, plus attributed orders and revenue (Pro).
+### 1. wiseBanner – Countdown Timer & Flash Sale Announcement Bar
+* A notification bar at the top of your store with a countdown timer for limited-time offers, a click-to-copy coupon code and a CTA button.
+* Show it sitewide, or only on the home page and the pages you pick (Pro). Bottom and sticky bars in Pro.
+* Templates with live previews, including Flash Sale, Halloween, Black Friday, Christmas, New Year, Valentine's Day and Eid collections (Pro). Each has a matching exit intent popup.
+* Snow and confetti effects and button animations (Pro).
+* Analytics: impressions, clicks, click-through rate, coupon copies and dismissals, plus attributed orders and revenue (Pro).
 
 [youtube https://www.youtube.com/watch?v=r0VXORmiFZ0]
 
 👉 [wiseBanner countdown timer bar](https://wisemattic.com/wisecampaign/features/wisebanner/)
 
-### 2. Exit-Intent Popup – Win Back Visitors Before They Leave
-Most visitors leave without buying. The exit-intent popup catches them at the last moment with a coupon or a special offer, and turns more of your traffic into orders.
+### 2. Exit Intent Popup – Coupon Popup That Wins Back Visitors
+Most visitors leave without buying. The exit intent popup catches them at the last moment with a coupon or a special offer.
 
 [youtube https://youtu.be/_zuAtyrDoyg]
 
-![Exit-intent popup with a coupon code and countdown on a WooCommerce store](https://wisemattic.com/wp-content/uploads/2026/11/wisebanner-exit-popup-desktop.jpg)
+![Exit intent popup with a coupon code and countdown on a WooCommerce store](https://wisemattic.com/wp-content/uploads/2026/11/wisebanner-exit-popup-desktop.jpg)
 
-* **Desktop exit intent:** opens when the cursor heads for the browser tabs, address bar or close button.
-* **Mobile exit intent:** opens on a quick scroll back up, or after a delay you choose. Turn it off for phones any time.
-* **Coupon popup:** click-to-copy coupon code, countdown timer and a button that can copy the code and close the popup.
-* **26 ready-made designs** that match your banner: Basic (free), plus Flash Sale, Halloween, Black Friday, Christmas, New Year, Valentine's Day and Eid (Pro).
-* **Polite by default:** at most once per visit, your own "show again after" days, a "No thanks" link, and never on the checkout page.
-* **Runs alongside your banner**, with its own display pages and its own row in Analytics.
+* **Desktop:** opens when the cursor heads for the browser tabs, address bar or close button.
+* **Mobile:** opens on a quick scroll back up, or after a delay you choose. You can turn it off for phones.
+* **Coupon popup:** click-to-copy coupon code, countdown timer and a button that copies the code and closes the popup.
+* **26 designs** that match your banner: 5 Basic designs free, Flash Sale and seasonal designs in Pro.
+* **Polite:** at most once per visit, your own "show again after" days, a "No thanks" link, and never on checkout.
 
-👉 [Exit-intent popup guide](https://wisemattic.com/docs/wisecampaign/settings/exit-intent-popup/) | [See the popup in action](https://wisemattic.com/wisecampaign/features/wisebanner/#exit-intent)
+👉 [Exit intent popup guide](https://wisemattic.com/docs/wisecampaign/settings/exit-intent-popup/) | [See the popup in action](https://wisemattic.com/wisecampaign/features/wisebanner/#exit-intent)
 
-### 3. StockBar – Real-Time Inventory Urgency
-Show shoppers how many items are left and how many have sold, right on your product and shop pages, so they buy before it is gone.
+### 3. StockBar – Low Stock Countdown & Scarcity Bar
+Show how many items are left and sold on product and shop pages, so shoppers buy before it is gone.
 
 ![StockBar: five stock bar templates for WooCommerce](https://wisemattic.com/wp-content/uploads/2026/10/wisecampaign-readme-stockbar-templates.png)
 
 * **5 templates:** High Demand Flow, Urgent Alert, Modern Minimal, Flash Sale Timer and Low Stock Badge.
-* **Live numbers per product:** write your own message with `{stock}`, `{sold}` and `{total}`.
-* **Your brand:** colors, font size and weight, and 13 icons, with a live preview while you edit.
-* **Placement:** shop pages and product pages, after the price or above or below the Add to Cart button.
-* **Stock rules:** show the bar always, only when stock is low, or below a number you choose, with or without stock numbers. It follows your WooCommerce inventory settings and stays off for products that are out of stock or on backorder.
-* Hides WooCommerce's "In stock" text on products that show the bar.
+* **Live numbers:** your own message with `{stock}`, `{sold}` and `{total}`.
+* **Your brand:** colors, font size and weight, 13 icons and a live preview.
+* **Placement:** after the price, or above or below the Add to Cart button.
+* **Stock rules:** always, only when stock is low, or below a number you choose. Products that are out of stock or on backorder are skipped.
 
 👉 [StockBar guide](https://wisemattic.com/docs/wisecampaign/stockbar/how-to-add-stockbar-on-woocommerce-products/) | [StockBar features](https://wisemattic.com/wisecampaign/features/stockbar/)
 
-### 4. Direct Checkout – One-Click Buy Now
-Add a **Buy Now** button that puts the product in the cart and takes the shopper straight to checkout. Fewer steps, fewer abandoned carts.
+### 4. Direct Checkout – Buy Now Button That Skips the Cart
+Add a **Buy Now** button that takes the shopper straight to checkout. Fewer steps, fewer abandoned carts.
 
 ![Direct Checkout: Buy Now button styles, animations and hover effects](https://wisemattic.com/wp-content/uploads/2026/10/wisecampaign-readme-buy-now-button-styles.png)
 
-* Buy Now on product pages and in the shop grid.
-* Your button text and colors, with one-click color presets.
+* Buy Now on product pages and in the shop grid, with your own text and colors.
 * Send shoppers to the checkout, the cart or any page you choose.
 * **Pro:** 7 more button styles, icons, 8 attention animations, 5 hover effects and 5 product page placements, including a Buy Now-only store.
 
 👉 [Direct Checkout guide](https://wisemattic.com/docs/wisecampaign/direct-checkout/) | [Buy Now button features](https://wisemattic.com/wisecampaign/features/direct-checkout/)
 
-### 5. Live Sales Notifications – Automated Social Proof
-* Popups from your recent WooCommerce orders, or from orders you pick.
-* Set the delay and display time, pick one of 4 corner positions, and choose from 2 free templates (4 more in Pro).
-* Shoppers can close the popups: they stay hidden for the hours you choose (24 by default), on every page.
-* Simulated orders (Pro) can show product photos, your own uploaded photos and logos, or friendly cartoon buyer avatars.
+### 5. Sales Notification – Recent Sales Popup for Social Proof
+* FOMO popups from your recent WooCommerce orders, or from orders you pick.
+* Delay, display time, 4 corner positions and 2 free templates (4 more in Pro).
+* Shoppers can close the popups for the hours you choose (24 by default).
+* Simulated orders with product photos, your own photos or cartoon buyer avatars (Pro).
 
 👉 [Sales notification features](https://wisemattic.com/wisecampaign/features/sales-notification/)
 
-### 6. wiseCart – WooCommerce Side Cart That Grows Every Order
+### 6. wiseCart – WooCommerce Side Cart with Free Shipping Bar
 Replace the cart page with a side cart that slides out on any page. Shoppers see their items, their next reward and what they save, without leaving the page.
 
 ![wiseCart: slide-out cart with a reward progress bar and savings](https://wisemattic.com/wp-content/uploads/2026/10/wisecampaign-readme-wisecart-slide-out-cart.png)
 
-* **Reward progress bar:** "Add $12.00 for free delivery", with every reward on one bar: free shipping and Discount Manager spend rewards (Pro).
-* **Product suggestions:** products that unlock the next reward in one add, right in the cart.
-* Discount lines, crossed-out sale prices and a "You save" total on every order.
+* **Free shipping progress bar:** "Add $12.00 for free delivery", with Discount Manager rewards that need a minimum order on the same bar.
+* **Product suggestions** that unlock the next reward in one add.
+* Discount lines, crossed-out sale prices and a "You save" total.
 * Change quantities, remove items and apply coupons without a page reload.
 * Checkout inside the cart with cash on delivery, bank transfer or check. With card or wallet payments, shoppers check out on your checkout page.
-* 6 button positions, 3 button styles, 6 button designs, 5 animations, your colors, and an order success message.
+* 6 button positions, 3 button styles, 6 designs, 5 animations and an order success message.
 
 👉 [wiseCart guide](https://wisemattic.com/docs/wisecampaign/wisecart/) | [Side cart features](https://wisemattic.com/wisecampaign/features/wisecart/)
 
-### 7. wiseRewards – WooCommerce Points & Rewards Loyalty Program
+### 7. wiseRewards – Loyalty Program with Reward Points
 Give customers points for purchases, signups and reviews that they spend on their next order, so they have a reason to come back.
 
 ![wiseRewards: points and rewards settings with a live preview of the product page, cart and My Account](https://wisemattic.com/wp-content/uploads/2026/11/wiserewards-settings-preview.png)
 
 * **Earn:** e.g. 1 point per $1 after discounts, a signup bonus and review points. Refunds take back their share.
-* **Redeem:** in the classic or block cart and checkout, e.g. 100 points = $1 off, alongside coupons and Discount Manager discounts.
+* **Redeem:** in the classic or block cart and checkout, e.g. 100 points = $1 off, alongside coupons and discounts.
 * **On your store:** "Earn X points" on product pages, in the cart and in wiseCart, and a Reward Points page in My Account.
 * **Fair by default:** signup bonus after the first order, review points for verified buyers, optional expiry, and a Customers list to add or take points.
 * **Pro:** referrals, birthday points, VIP tiers, double points campaigns and points analytics.
 
 👉 [wiseRewards guide](https://wisemattic.com/docs/wisecampaign/wiserewards/) | [Points & rewards features](https://wisemattic.com/wisecampaign/features/wiserewards/)
 
-### 8. WiseVideo Commerce (Pro) – Shoppable Video Reels
-* Add product videos from your Media Library to the WooCommerce product gallery, next to your product images.
-* Show a row of vertical reels under the Add to Cart button. They play muted while on screen and open in a full-screen viewer with sound.
-* A product card with a Buy Now button sits right in the reels viewer.
-* Needs wiseCampaign Pro with an active license.
+### 8. WiseVideo Commerce – Product Video Gallery & Shoppable Video
+* Add product videos from your Media Library to the WooCommerce product gallery, before or after your product images.
+* Carousel, grid or stacked thumbnails, with your own corner radius and an optional heading.
+* On phones, a Buy Now card sits on the playing video.
+* **Pro:** shoppable vertical video reels under Add to Cart that open in a full-screen viewer.
 
 👉 [WiseVideo Commerce features](https://wisemattic.com/wisecampaign/features/wisevideo-commerce/)
 
-### 9. Wise Product Table (Pro) – Interactive Product Catalog
-* Responsive product tables with a search box, filters and sorting.
-* Quantity boxes and an Add Selected button for fast wholesale and multi-item orders.
-* Add a table to any page with a shortcode. Needs wiseCampaign Pro with an active license.
-* Perfect for B2B catalogs, restaurant menus, and large product inventories.
+### 9. Wise Product Table – Product Table & Quick Order Form
+* Responsive product tables with image, name, price and Add to cart columns, a search box, sorting and pages.
+* Every product or chosen categories, only products in stock, in the order you choose.
+* Quantity boxes and variation choices in the table, for B2B catalogs, restaurant menus and large inventories.
+* Add a table to any page with a shortcode.
+* **Pro:** category and attribute filters, an Add Selected button (bulk add to cart), SKU, description, category, tag and stock columns, and table designs.
 
 ---
 
-== 🔥 Pro: BOGO, Bulk Pricing & Automatic Discount Rules ==
+== 🔥 Discount Manager: Automatic Discounts, BOGO & Bulk Pricing ==
 
-Raise your average order value with automatic WooCommerce discounts that need no coupon codes. Discounts apply on their own in the cart, with sale badges, product page messages and cart notices that tell shoppers how to qualify.
+Automatic WooCommerce discounts and dynamic pricing with no coupon codes. Sale badges, product page messages and cart notices tell shoppers how to qualify. Simple discounts are free; wiseCampaign Pro adds six more types.
 
 [youtube https://www.youtube.com/watch?v=dEB2NjmsAn0]
 
 ![Discount Manager: seven WooCommerce discount types](https://wisemattic.com/wp-content/uploads/2026/10/wisecampaign-readme-discount-manager-types.png)
 
-* ✅ **Simple:** a percentage or fixed discount on products, categories or the whole store.
-* ✅ **Spend & save:** e.g., "Spend $100, Get 10% Off".
-* ✅ **Buy X, get Y free:** classic BOGO deals.
-* ✅ **Buy X for a fixed price:** bundles such as "3 for $45".
-* ✅ **Buy X, save Y:** a discount for buying a set quantity.
-* ✅ **Bulk pricing:** tiered prices with a price table on the product page.
-* ✅ **Next-order coupon:** a personal coupon after every order, in a thank-you popup and by email.
+* ✅ **Simple (free):** a percentage or fixed discount on products, categories or the whole store.
+* ✅ **Spend & save (Pro):** e.g., "Spend $100, Get 10% Off".
+* ✅ **Buy X, get Y free (Pro):** classic BOGO deals.
+* ✅ **Buy X for a fixed price (Pro):** bundles such as "3 for $45".
+* ✅ **Buy X, save Y (Pro):** a discount for buying a set quantity.
+* ✅ **Bulk pricing (Pro):** tiered prices with a price table on the product page.
+* ✅ **Next-order coupon (Pro):** a personal coupon after every order, in a thank-you popup and by email.
 
-Target products, categories or user roles, set a minimum order value, and schedule offers with dates and a countdown. See the revenue and discount of every rule in Analytics.
+Target products, categories or user roles, set a minimum order value, and schedule offers with dates and a countdown. With Pro, see the revenue and discount of every rule in Analytics.
 
 👉 [Discount Manager guide](https://wisemattic.com/docs/wisecampaign/woocommerce-discount-manager/) | [BOGO & bulk discount features](https://wisemattic.com/wisecampaign/features/woocommerce-discount-manager/) | [Pro pricing](https://wisemattic.com/wisecampaign/pricing/)
 
 ---
 
 ## Compatibilities
-wiseCampaign integrates seamlessly with standard WooCommerce hooks, popular WordPress themes (Astra, OceanWP, GeneratePress, Storefront, WoodMart), and modern page builders. With WoodMart, wiseCart replaces the theme's side cart, and the floating cart button and popups stay clear of its mobile toolbar, sticky add-to-cart bar and menus.
+wiseCampaign works with standard WooCommerce hooks, popular WordPress themes (Astra, OceanWP, GeneratePress, Storefront, WoodMart), and modern page builders. With WoodMart, wiseCart replaces the theme's side cart.
 
 == Installation ==
 
@@ -211,31 +205,50 @@ wiseCampaign integrates seamlessly with standard WooCommerce hooks, popular Word
 4. **Side cart:** Go to **WiseCampaign → wiseCart** and turn it on. The free shipping bar uses the minimum order amount of your WooCommerce Free shipping method.
 5. **Points & rewards:** Go to **WiseCampaign → wiseRewards**, set how customers earn and use points, click **Save Changes** and turn it on. It stays off until you do.
 6. **StockBar, Direct Checkout and Sales Notification** each have their own page under **WiseCampaign**, with a live preview. On a new install, the banner, exit popup, StockBar and Sales Notification start as **Not live yet**: nothing shows to visitors until you click **Go live**.
-7. **Analytics:** Go to **WiseCampaign → Analytics** to see views and clicks for each module (last 7 days in the free version). Pro adds orders, revenue and longer date ranges.
-8. **Pro:** Install wiseCampaign Pro and enter your key under **WiseCampaign → License**. Then set up BOGO, bulk and spend-based discounts under **WiseCampaign → Discount Manager**.
+7. **Analytics:** Go to **WiseCampaign → Analytics** to see views, clicks and adds to cart for each module over the last 7, 30 or 90 days. Pro adds the orders and revenue each module took part in.
+8. **Discounts:** Go to **WiseCampaign → Discount Manager**, click **Add New Discount**, set the amount and the products it covers, and save. It applies right away.
+9. **Pro:** Install wiseCampaign Pro and enter your key under **WiseCampaign → License**. Then add BOGO, bulk and spend-based discounts under **WiseCampaign → Discount Manager**.
 
 == Frequently Asked Questions ==
 
 = Q. Who should use wiseCampaign? =
-A. Any WooCommerce store owner who wants a higher average order value and more conversions: run flash sales, offer quantity deals, reduce cart abandonment and add social proof.
+A. Any WooCommerce store owner who wants a higher average order value and more conversions: run flash sales, offer quantity deals, reduce cart abandonment, add social proof and reward repeat customers.
 
 = Q. What are the requirements to use wiseCampaign? =
-A. You need WordPress 5.8+ and WooCommerce active on your website. PHP 7.4 or higher is required.
+A. WordPress 6.2 or later, PHP 7.4 or later, and WooCommerce active on your website.
+
+= Q. Is wiseCampaign a free WooCommerce AOV plugin? =
+A. Yes. The free version is a complete AOV plugin: a side cart with a free shipping progress bar, a countdown timer bar, an exit intent coupon popup, StockBar, a Buy Now button, sales notifications, points and rewards, product tables, product videos and automatic Simple discounts. Pro adds BOGO, bulk pricing, bundles and spend-based discounts.
+
+= Q. How does wiseCampaign increase average order value? =
+A. The free side cart shows how much more a shopper needs to spend for free shipping, and countdown timers, stock bars and exit intent coupons turn more visits into orders. Pro adds BOGO, bundle, bulk pricing and spend-based discounts that reward bigger orders, and an Analytics view that compares the average order value of wiseCampaign orders with your other orders. See [how to increase WooCommerce average order value](https://wisemattic.com/increase-woocommerce-average-order-value/).
+
+= Q. How do I add a side cart to WooCommerce? =
+A. Go to **WiseCampaign → wiseCart** and turn it on. The cart drawer opens after Add to Cart and from your theme's cart links, and it can replace the cart page. Shoppers change quantities, apply coupons and check out without leaving the page. See the [wiseCart guide](https://wisemattic.com/docs/wisecampaign/wisecart/).
+
+= Q. Does the side cart have a free shipping progress bar? =
+A. Yes. wiseCart reads the minimum order amount of your WooCommerce Free shipping method and shows "Add $12.00 more to get Free shipping". Discount Manager rewards that need a minimum order show on the same bar.
+
+= Q. How do I add a countdown timer for a flash sale, Black Friday or Christmas sale? =
+A. Go to **WiseCampaign → wiseBanner**, choose a template, set the countdown end date and your coupon code, and click **Go live**. The countdown timer bar shows on every page. Ready-made Black Friday, Christmas, Halloween, New Year, Valentine's Day and Eid designs come with Pro.
 
 = Q. Can I choose where the Banner will appear? =
-A. Yes. The banner shows sitewide in the free version. With Pro, you can limit it to the home page and the pages you pick. The exit-intent popup can be turned on or off for phones and tablets.
+A. Yes. The banner shows sitewide in the free version. With Pro, you can limit it to the home page and the pages you pick. The exit intent popup can be turned on or off for phones and tablets.
 
-= Q. What features are included in the free version? =
-A. The free version includes wiseBanner with the exit-intent popup (Basic templates), StockBar, Direct Checkout, Sales Notifications, wiseCart, and wiseRewards points for signups, purchases and reviews.
+= Q. Does wiseCampaign have an exit intent popup? =
+A. Yes. Go to **WiseCampaign → wiseBanner** and click **Exit Popup**. Pick a template, add your offer and coupon code, and turn it on. It works with the free Basic templates. See the [exit intent popup guide](https://wisemattic.com/docs/wisecampaign/settings/exit-intent-popup/).
 
-= Q. What extra features are available in the Pro version? =
-A. Pro adds the Discount Manager (BOGO, bulk pricing, bundles, spend & save, next-order coupons), WiseVideo Commerce, Wise Product Table, Flash Sale and seasonal template collections for the banner and the exit-intent popup, page targeting for the banner, more Buy Now button styles and animations, simulated sales notifications, wiseRewards referrals, birthdays, tiers and campaigns, and orders and revenue in Analytics.
-
-= Q. Does wiseCampaign have an exit-intent popup? =
-A. Yes. Go to **WiseCampaign → wiseBanner** and click **Exit Popup**. Pick a template, add your offer and coupon code, and turn it on. It works with the free Basic templates. See the [exit-intent popup guide](https://wisemattic.com/docs/wisecampaign/settings/exit-intent-popup/).
-
-= Q. Will the exit-intent popup annoy my visitors? =
+= Q. Will the exit intent popup annoy my visitors? =
 A. It opens only when a visitor is about to leave, not when the page loads, and at most once per visit. You choose how many days to wait before it shows again, visitors who use the offer won't see it for 30 days, and it never opens on the checkout page.
+
+= Q. How do I show recent sales popups for social proof? =
+A. Go to **WiseCampaign → Sales Notification**, pick a template and a corner, and click **Go live**. The popups show your recent WooCommerce orders, or the orders you pick. Simulated orders come with Pro.
+
+= Q. Can I show "Only 5 left in stock" on product pages? =
+A. Yes. StockBar shows items left and sold from your WooCommerce inventory, always or only when stock is low. Turn on stock management on the product's Inventory tab. See the [StockBar guide](https://wisemattic.com/docs/wisecampaign/stockbar/how-to-add-stockbar-on-woocommerce-products/).
+
+= Q. Can I add a Buy Now button that skips the cart? =
+A. Yes. Direct Checkout adds a Buy Now button to product pages and the shop grid. It puts the product in the cart and sends the shopper straight to checkout, or to any page you choose.
 
 = Q. Does wiseCampaign have a points and rewards (loyalty) program? =
 A. Yes. wiseRewards gives customers points for signing up, buying and reviewing products, and they pay with the points in the cart and at checkout. It is free. Pro adds refer-a-friend links, birthday points, VIP tiers, double points campaigns and points analytics. Go to **WiseCampaign → wiseRewards** to set it up. See the [wiseRewards guide](https://wisemattic.com/docs/wisecampaign/wiserewards/).
@@ -246,14 +259,23 @@ A. Points from an order arrive when it is completed (or paid, if you choose), a 
 = Q. Can customers use points together with coupons and discounts? =
 A. Yes. Points work like a coupon that comes off after your other coupons and Discount Manager discounts, and customers are only charged the points the discount needs. Coupons must be turned on in WooCommerce.
 
-= Q. How does wiseCampaign increase average order value? =
-A. The free side cart shows how much more a shopper needs to spend for free shipping, and countdown timers, stock bars and exit-intent coupons turn more visits into orders. Pro adds BOGO, bundle, bulk pricing and spend-based discounts that reward bigger orders, and an Analytics view that compares the average order value of wiseCampaign orders with your other orders. See [how to increase WooCommerce average order value](https://wisemattic.com/increase-woocommerce-average-order-value/).
+= Q. Can I create a product table or quick order form? =
+A. Yes. Go to **WiseCampaign → Product Table**, create a table, and add its shortcode to any page. Shoppers search, sort, pick variations and quantities, and add to cart from the table.
+
+= Q. Can I add product videos to the WooCommerce product gallery? =
+A. Yes. WiseVideo Commerce adds videos from your Media Library to the product gallery, with a Buy Now card on phones. Shoppable video reels come with Pro.
+
+= Q. What features are included in the free version? =
+A. The free version includes wiseBanner with the exit intent popup (Basic templates), StockBar, Direct Checkout, Sales Notifications, wiseCart, wiseRewards points for signups, purchases and reviews, product videos in the gallery (WiseVideo Commerce), product tables with search and quick ordering (Wise Product Table), and Simple discounts in the Discount Manager.
+
+= Q. What extra features are available in the Pro version? =
+A. Pro adds more Discount Manager types (BOGO, bulk pricing, bundles, spend & save, next-order coupons), shoppable video reels, product table filters, bulk add to cart and table designs, Flash Sale and seasonal template collections for the banner and the exit intent popup, bottom and sticky banners, banner effects and button animations, page targeting for the banner, more Buy Now button styles and animations, simulated sales notifications, wiseRewards referrals, birthdays, tiers and campaigns, and orders and revenue in Analytics.
 
 = Q. Are BOGO and bulk discounts included in the free version? =
-A. No. BOGO, bulk pricing, bundles, spend & save and next-order coupons are part of the Discount Manager in [wiseCampaign Pro](https://wisemattic.com/wisecampaign/pricing/). The side cart, countdown timer bar, exit-intent popup, StockBar, Direct Checkout and sales notifications are free.
+A. No. The free Discount Manager has Simple discounts: a percentage or fixed amount off chosen products, categories or the whole store. BOGO, bulk pricing, bundles, spend & save and next-order coupons come with [wiseCampaign Pro](https://wisemattic.com/wisecampaign/pricing/). The side cart, countdown timer bar, exit intent popup, StockBar, Direct Checkout and sales notifications are free.
 
 = Q. Will wiseCampaign slow down my site? =
-A. No. wiseCampaign is performance-optimized and utilizes modular asset loading with scoped CSS resets to keep page load times fast.
+A. No. Modules you turn off are not loaded at all, styles are scoped, and the storefront scripts use the React library that comes with WordPress instead of their own copy.
 
 = Q. Do I need coding knowledge to use this plugin? =
 A. None at all. Everything is managed through an intuitive WordPress dashboard and visual settings.
@@ -273,13 +295,13 @@ A. None at all. Everything is managed through an intuitive WordPress dashboard a
 12. wiseCart editor with a live cart drawer preview.
 13. wiseCart Settings tab with add to cart behavior and cart page replacement.
 14. wiseCart Order Success screen preview and cart button position settings.
-15. Discount Manager switch on the Getting Started page (Pro).
-16. Discount Manager list with seven discounts (Pro).
+15. Discount Manager switch on the Getting Started page.
+16. Discount Manager list with seven discounts (six of the types are Pro).
 17. Add new discount window with the seven discount types (Pro).
 18. Add new discount window with Bulk pricing selected and its examples (Pro).
-19. Simple discount: "15% OFF" badges on Accessories in the shop (Pro).
-20. Simple discount: product price reduced from $64.00 to $54.40 with the offer notice (Pro).
-21. Simple discount: cart with the discounted prices for two accessories (Pro).
+19. Simple discount: "15% OFF" badges on Accessories in the shop.
+20. Simple discount: product price reduced from $64.00 to $54.40 with the offer notice.
+21. Simple discount: cart with the discounted prices for two accessories.
 22. Spend-based discount form: spend $100, get 10% off (Pro).
 23. Spend-based discount: "Spend over $100.00 and get 10% off" offer on the product page (Pro).
 24. Spend-based discount applied in the cart (Pro).
@@ -306,19 +328,47 @@ A. None at all. Everything is managed through an intuitive WordPress dashboard a
 45. wiseRewards Customers: a customer's balance, points you add or take away, and their history.
 46. wiseRewards analytics: orders paid with points, average order value, points per day and top customers (Pro).
 
-== Privacy Policy ==
-wiseCampaign uses the [Appsero](https://appsero.com) SDK to collect basic telemetry only if you opt in from an admin notice. Nothing is sent by default. See the [Appsero Privacy Policy](https://appsero.com/privacy-policy/).
+== External services ==
 
+wiseCampaign connects to the outside services below. Nothing else leaves your site: every font the plugin uses is bundled with it, and no file is loaded from a CDN.
+
+**Appsero (usage statistics, opt-in)**
+wiseCampaign uses the Appsero SDK to learn which WordPress and PHP versions its users run. An admin notice asks first.
+
+* If you click "Allow", the plugin sends this to api.appsero.com once a week: your site URL and name, the admin email address and name, your WordPress version, language and active theme, PHP, MySQL and web server details, the number of users and plugins, and the plugin version.
+* To include your server's IP address, it asks icanhazip.com (run by Cloudflare) for that address, also only after you click "Allow".
+* If you click "No thanks", only an anonymous note that you said no is sent.
+* When you deactivate the plugin, a form asks why. If you choose a reason and submit it, the reason is sent with the details listed above. Click "Skip & Deactivate" to send nothing.
+
+Appsero: [Terms and Conditions](https://appsero.com/terms-and-conditions/), [Privacy Policy](https://appsero.com/privacy-policy/). icanhazip.com (Cloudflare): [Website Terms](https://www.cloudflare.com/website-terms/), [Privacy Policy](https://www.cloudflare.com/privacypolicy/).
+
+**YouTube (tutorial video in the admin)**
+The Getting Started page has a tutorial video. It loads from youtube.com only after you click play, and then YouTube receives your IP address and browser details. Storefront visitors never load it. YouTube: [Terms of Service](https://www.youtube.com/t/terms), [Google Privacy Policy](https://policies.google.com/privacy).
+
+== Privacy Policy ==
 Module data stays in your own WordPress database and is never sent to third-party services:
 
-* **wiseBanner analytics:** daily totals per template and device, without IP addresses or per-visitor records. A first-party cookie (`wise_banner_ref`, 7 days) links a banner click to the order that follows. The exit-intent popup remembers in the visitor's browser when it was last shown.
+* **wiseBanner analytics:** daily totals per template and device, without IP addresses or per-visitor records. With Pro, a first-party cookie (`wise_banner_ref`, 7 days) links a banner click to the order that follows, and another (`wisecampaign_touch`, 7 days) links a notification click, a wiseCart checkout or a video play to the order that follows. The exit-intent popup remembers in the visitor's browser when it was last shown.
 * **wiseRewards:** each customer's points history, linked to their account and shown in My Account, included in WordPress's personal data export and erasure. With Pro, a referral link sets a first-party cookie (`wiserewards_ref`, 30 days), and customers can save their birthday (month and day).
 
 = Credits =
-* Buyer avatars: "Open Peeps" by Pablo Stanley, CC0 1.0 (public domain), generated with DiceBear.
-* Fonts bundled with the seasonal banner templates: Luckiest Guy (Apache License 2.0), Anton and Playfair Display (SIL Open Font License 1.1).
+* Fonts bundled for the admin screens, the banner and the Sales Notification popup (assets/fonts): Inter, Poppins, Roboto, Open Sans and Lato, all SIL Open Font License 1.1, from Fontsource.
 
 == Changelog ==
+= v2.4.0 =
+- Added: Discount Manager is now in the free plugin. Simple discounts take a percentage or fixed amount off chosen products, chosen categories or the whole store, with sale badges, product page and cart notices, and a countdown for scheduled offers. wiseCampaign Pro adds the six other discount types.
+- Added: WiseVideo Commerce is now in the free plugin: product videos in the WooCommerce product gallery as a carousel, grid or stacked list, with a Buy Now card on phones. wiseCampaign Pro adds the vertical video reels.
+- Added: Product Table is now in the free plugin: image, name, price and Add to cart columns, all products or chosen categories, search, sorting and quantity boxes. wiseCampaign Pro adds filters, bulk add to cart, more columns and table designs.
+- Changed: The free plugin no longer shows Pro options. Seasonal templates, effects, button animations, bottom and sticky bars, page targeting, simulated sales notifications, Pro Buy Now styles, analytics revenue and the wiseRewards Pro settings now come with wiseCampaign Pro 2.4.0 and show only when it is active.
+- Changed: The "Made with wiseCampaign" link on the banner and popup is now a wiseCampaign Pro option. The Sales Notification "by wiseCampaign" credit stays off unless you turn it on.
+- Changed: Every font is bundled with the plugin; nothing loads from Google Fonts.
+- Changed: The admin apps and storefront parts use the React that WordPress includes instead of their own copy, so pages load less JavaScript. wiseCampaign now needs WordPress 6.2 or later.
+- Changed: New plugin name and tags that list free features only: side cart, countdown timer, exit intent popup and loyalty points.
+- Improved: Safer output and stricter checks in the Discount Manager. A percentage discount can be 100% at most.
+- Fixed: Sales Notification showed "&amp;" in product names that contain "&".
+- Fixed: The bottom of some wiseCampaign admin pages was cut off.
+- Compatibility: Tested with WordPress 7.2 and WooCommerce 11.4.
+
 = v2.3.0 =
 - Added: Sales Notification close button. A shopper who closes a popup sees no more for the hours you choose (24 by default), on every page of your store, also on cached pages. Set 0 to hide them only on the page where they were closed, or turn the button off under Sales Notification → Closing.
 - Added: WoodMart theme compatibility. wiseCart opens instead of WoodMart's side cart, after Add to Cart and from the header and mobile toolbar cart icons.
@@ -534,6 +584,9 @@ Module data stays in your own WordPress database and is never sent to third-part
 - Initial release
 
 == Upgrade Notice ==
+
+= 2.4.0 =
+Discount Manager, WiseVideo Commerce and Product Table are now free (basic versions). Pro options moved into wiseCampaign Pro: if you use Pro, update it to 2.4.0 as well, or its features stay hidden.
 
 = 2.3.0 =
 Sales Notification gets a close button: shoppers who close it see no popups for 24 hours (you choose). WoodMart theme compatibility for wiseCart, StockBar, Buy Now, the banner and popups. Fixes wiseCart not opening when its button is hidden.

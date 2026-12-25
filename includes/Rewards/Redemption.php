@@ -412,7 +412,7 @@ class Redemption
             'callback'  => function ($data) {
                 $error = self::apply(isset($data['points']) ? absint($data['points']) : 0);
                 if ($error) {
-                    throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException('wiserewards_error', $error, 400);
+                    throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException('wiserewards_error', esc_html($error), 400);
                 }
             },
         ]);

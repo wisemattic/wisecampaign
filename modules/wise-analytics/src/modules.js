@@ -2,6 +2,7 @@ import { BadgePercent, BarChart2, Bell, Clapperboard, Gift, ShoppingCart, Table,
 import { MODULE_EVENTS } from '../../shared/moduleEvents.js';
 
 // Name, icon and admin page per module; what their numbers mean comes from shared/moduleEvents.js
+// pro: a wiseCampaign Pro module, listed only while Pro is active
 export const MODULES = {
     banner: { name: 'wiseBanner', icon: Target, tint: 'bg-rose-50 text-rose-500', page: 'wise_banner_v2', ...MODULE_EVENTS.banner },
     checkout: { name: 'Direct Checkout', icon: Zap, tint: 'bg-purple-50 text-purple-600', page: 'wisecampaign_checkout', ...MODULE_EVENTS.checkout },

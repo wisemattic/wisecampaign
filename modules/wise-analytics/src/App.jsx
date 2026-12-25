@@ -6,13 +6,10 @@ import {
     BarChart3,
     CheckCircle2,
     ChevronDown,
-    Crown,
     Info,
     Loader2,
-    Lock,
     RefreshCw,
     Settings2,
-    Sparkles,
     X,
 } from 'lucide-react';
 import TrendChart from './TrendChart.jsx';
@@ -20,7 +17,6 @@ import { MODULES } from './modules.js';
 import { ADDS_TO_CART } from '../../shared/moduleEvents.js';
 import { change, compactMoney, compactNumber, formatDate, formatMoney, formatNumber } from '../../shared/format.js';
 
-const PRICING_URL = 'https://wisemattic.com/wisecampaign/pricing';
 const RANGES = [7, 30, 90];
 // Chart colors: the series the chart is about, and the context it sits in
 const ACCENT = '#2a78d6';
@@ -52,18 +48,6 @@ const Delta = ({ value, period }) => {
     );
 };
 
-// A blurred stand-in number, so free sites see where the figure goes
-const LockedValue = ({ onUnlock, compact = false, placeholder = '88,888' }) => (
-    <button type="button" onClick={onUnlock} className="group flex items-center gap-2 text-left">
-        <span className={`font-black text-slate-300 blur-[5px] select-none ${compact ? 'text-2xl' : 'text-5xl'}`} aria-hidden="true">
-            {placeholder}
-        </span>
-        <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider" style={{ backgroundColor: '#FEF3C7', color: '#B45309' }}>
-            <Lock size={11} /> Pro
-        </span>
-    </button>
-);
-
 const Tile = ({ label, children, note }) => (
     <div className="bg-white rounded-2xl border border-solid border-slate-200 p-5 shadow-sm flex flex-col gap-2 min-w-0">
         <div className="text-xs font-bold text-slate-500">{label}</div>
@@ -91,7 +75,6 @@ export default function App() {
     const [status, setStatus] = useState('loading');
     const [refreshing, setRefreshing] = useState(false);
     const [view, setView] = useState('chart');
-    const [showProModal, setShowProModal] = useState(false);
     const [showSettings, setShowSettings] = useState(false);
     const [toast, setToast] = useState(null);
     const [expanded, setExpanded] = useState({});
@@ -145,13 +128,7 @@ export default function App() {
         }
     };
 
-    const pickRange = (range) => {
-        if (range !== 7 && data && !data.isPro) {
-            setShowProModal(true);
-            return;
-        }
-        setDays(range);
-    };
+    const pickRange = (range) => setDays(range);
 
     if (status !== 'ready') {
         return (
@@ -174,30 +151,27 @@ export default function App() {
         );
     }
 
-    const { totals, previous, currency, isPro } = data;
+    const { totals, previous, currency } = data;
+    const isPro = !!data.isPro;
+    // Orders and revenue come with wiseCampaign Pro; without it the report has interactions only
+    const hasMoney = !!data.money;
     const shownDays = data.days;
     // Deltas only mean something when the previous period was tracked too
     const comparable = daysBefore(data.range.from, shownDays) >= data.since;
     const delta = (now, before) => (comparable ? change(now, before) : null);
     const money = (v, opts) => formatMoney(v, currency, opts);
-    const share = isPro && totals.storeRevenue ? (totals.revenue / totals.storeRevenue) * 100 : 0;
-    const aovLift = isPro ? change(totals.aov, totals.aovOthers) : null;
-    const hasData = data.interactions > 0 || (isPro && totals.storeOrders > 0);
+    const share = hasMoney && totals.storeRevenue ? (totals.revenue / totals.storeRevenue) * 100 : 0;
+    const aovLift = hasMoney ? change(totals.aov, totals.aovOthers) : null;
+    const hasData = data.interactions > 0 || (hasMoney && totals.storeOrders > 0);
     const dates = data.daily.map((d) => d.date);
 
     const rows = data.modules
         .map((m) => ({ ...m, meta: MODULES[m.id], on: !!data.enabled[m.id] }))
-        .filter((m) => m.meta)
+        .filter((m) => m.meta && (!m.meta.pro || isPro))
         .sort((a, b) => (b.on - a.on) || ((b.revenue || 0) - (a.revenue || 0)) || ((b.events[b.meta.seen?.event] || 0) - (a.events[a.meta.seen?.event] || 0)));
 
-    const lock = <Lock size={13} className="inline text-amber-500" aria-label="Pro" />;
-    const proOnly = (content) => (isPro ? content : lock);
-
-    // Share of all paid orders' revenue, as a meter
+    // Share of all paid orders' revenue, as a meter (wiseCampaign Pro)
     const shareCell = (revenue) => {
-        if (!isPro) {
-            return <button type="button" onClick={() => setShowProModal(true)} className="text-[11px] font-bold text-amber-600 hover:text-amber-700">Unlock with Pro</button>;
-        }
         const pct = totals.storeRevenue ? (revenue / totals.storeRevenue) * 100 : 0;
         return (
             <div className="flex items-center gap-2 pt-1.5">
@@ -241,32 +215,6 @@ export default function App() {
 
     return (
         <div className="flex flex-col h-[calc(100vh-32px)] bg-[#F8FAFC] text-[#1E293B] font-sans overflow-hidden">
-            {showProModal && (
-                <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-slate-900/60 backdrop-blur-md wa-fade-in p-4">
-                    <div className="bg-white w-full max-w-sm rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] p-8 flex flex-col items-center text-center border border-solid border-slate-100 relative">
-                        <button type="button" onClick={() => setShowProModal(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600" aria-label="Close">
-                            <X size={18} />
-                        </button>
-                        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-amber-200" style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}>
-                            <Crown size={32} />
-                        </div>
-                        <h2 className="m-0 text-2xl font-black text-[#0F172A] tracking-tight mb-2">See the money WiseCampaign makes</h2>
-                        <p className="m-0 text-slate-500 text-sm font-medium leading-relaxed mb-8">
-                            Pro shows the revenue and orders each module brings in, how much bigger those orders are, and up to 90 days of history.
-                        </p>
-                        <a
-                            href={window.wiseModuleData?.pro?.isInstalled ? window.wiseModuleData?.pro?.licensePageUrl : PRICING_URL}
-                            target={window.wiseModuleData?.pro?.isInstalled ? undefined : '_blank'}
-                            rel="noopener noreferrer"
-                            className="w-full px-5 py-3 font-bold text-sm rounded-xl shadow-lg shadow-amber-200 flex items-center justify-center gap-2 no-underline"
-                            style={{ backgroundColor: '#F59E0B', color: '#FFFFFF' }}
-                        >
-                            <span className="font-bold" style={{ color: '#FFFFFF' }}>{window.wiseModuleData?.pro?.isInstalled ? 'Activate License' : 'Upgrade to Pro'}</span>
-                            <Sparkles size={16} style={{ color: '#FFFFFF' }} />
-                        </a>
-                    </div>
-                </div>
-            )}
 
             {/* Top Header */}
             <header className="pt-3 pb-3 bg-white border-0 border-b border-solid border-slate-200 flex items-center justify-between px-6 shrink-0 relative z-20 shadow-sm">
@@ -282,14 +230,10 @@ export default function App() {
                         <BarChart3 size={14} />
                         Analytics
                     </div>
-                    {isPro ? (
+                    {isPro && (
                         <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-wider border border-solid border-emerald-100">
                             <CheckCircle2 size={12} /> Pro Active
                         </span>
-                    ) : (
-                        <button type="button" onClick={() => setShowProModal(true)} className="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider" style={{ backgroundColor: '#FEF3C7', color: '#B45309' }}>
-                            Free · Upgrade
-                        </button>
                     )}
                 </div>
 
@@ -330,7 +274,6 @@ export default function App() {
                     <div className="flex flex-wrap items-center gap-3">
                         <div className="flex bg-white p-1 rounded-xl border border-solid border-slate-200 shadow-sm" role="group" aria-label="Date range">
                             {RANGES.map((r) => {
-                                const locked = !isPro && r !== 7;
                                 return (
                                     <button
                                         key={r}
@@ -340,7 +283,6 @@ export default function App() {
                                         className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${shownDays === r ? 'bg-[#0F172A] text-white shadow-sm' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'}`}
                                     >
                                         Last {r} days
-                                        {locked && <Lock size={11} className="text-amber-500" />}
                                     </button>
                                 );
                             })}
@@ -364,85 +306,81 @@ export default function App() {
                         <div className="flex items-start gap-3 p-4 rounded-2xl bg-blue-50 border border-solid border-blue-100 text-sm text-blue-900">
                             <Info size={18} className="shrink-0 mt-0.5 text-blue-600" />
                             <span>
-                                No numbers yet for this period. They appear as shoppers visit your store, and orders count once they are paid.
+                                No numbers yet for this period. They appear as shoppers visit your store{hasMoney ? ', and orders count once they are paid' : ''}.
                                 {data.settings.excludeAdmins && ' Your own visits as an admin are not counted.'}
                             </span>
                         </div>
                     )}
 
-                    {/* KPI row */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-                        <div className="sm:col-span-2 bg-white rounded-2xl border border-solid border-slate-200 p-6 shadow-sm flex flex-col gap-3 min-w-0">
-                            <div className="text-xs font-bold text-slate-500">Revenue with WiseCampaign</div>
-                            {isPro ? (
+                    {/* KPI row: orders and revenue come with wiseCampaign Pro */}
+                    {hasMoney ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+                            <div className="sm:col-span-2 bg-white rounded-2xl border border-solid border-slate-200 p-6 shadow-sm flex flex-col gap-3 min-w-0">
+                                <div className="text-xs font-bold text-slate-500">Revenue with WiseCampaign</div>
                                 <>
-                                    <div className="text-5xl font-black tracking-tight text-[#0F172A] leading-none">{money(totals.revenue, { whole: totals.revenue >= 1000 })}</div>
-                                    <Delta value={delta(totals.revenue, previous.revenue)} period={shownDays} />
-                                    <div className="mt-auto space-y-1.5">
-                                        <div className="h-2 rounded-full bg-blue-100 overflow-hidden">
-                                            <div className="h-full rounded-full" style={{ width: `${Math.min(100, share)}%`, background: ACCENT }} />
+                                        <div className="text-5xl font-black tracking-tight text-[#0F172A] leading-none">{money(totals.revenue, { whole: totals.revenue >= 1000 })}</div>
+                                        <Delta value={delta(totals.revenue, previous.revenue)} period={shownDays} />
+                                        <div className="mt-auto space-y-1.5">
+                                            <div className="h-2 rounded-full bg-blue-100 overflow-hidden">
+                                                <div className="h-full rounded-full" style={{ width: `${Math.min(100, share)}%`, background: ACCENT }} />
+                                            </div>
+                                            <div className="text-xs text-slate-500">
+                                                <span className="font-bold text-slate-700">{share.toFixed(share && share < 10 ? 1 : 0)}%</span> of all paid orders ({money(totals.storeRevenue, { whole: totals.storeRevenue >= 1000 })})
+                                            </div>
                                         </div>
-                                        <div className="text-xs text-slate-500">
-                                            <span className="font-bold text-slate-700">{share.toFixed(share && share < 10 ? 1 : 0)}%</span> of all paid orders ({money(totals.storeRevenue, { whole: totals.storeRevenue >= 1000 })})
-                                        </div>
-                                    </div>
                                 </>
-                            ) : (
+                            </div>
+
+                            <Tile
+                                label="Orders with WiseCampaign"
+                                note={`of ${formatNumber(totals.storeOrders)} paid orders`}
+                            >
                                 <>
-                                    <LockedValue onUnlock={() => setShowProModal(true)} placeholder={money(88888, { whole: true })} />
-                                    <div className="text-xs text-slate-500 mt-auto">See how much of your revenue comes from orders WiseCampaign took part in.</div>
+                                        <div className="text-3xl font-black text-[#0F172A] leading-none">{formatNumber(totals.orders)}</div>
+                                        <Delta value={delta(totals.orders, previous.orders)} period={shownDays} />
                                 </>
-                            )}
+                            </Tile>
+
+                            <Tile
+                                label="Average order with WiseCampaign"
+                                note={totals.aovOthers ? `Other orders: ${money(totals.aovOthers)}` : 'No other orders to compare with yet'}
+                            >
+                                <>
+                                        <div className="text-3xl font-black text-[#0F172A] leading-none">{money(totals.aov)}</div>
+                                        {aovLift !== null && Number.isFinite(aovLift) && (
+                                            <span className={`inline-flex items-center gap-0.5 text-xs font-bold ${aovLift >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                                                {aovLift >= 0 ? <ArrowUpRight size={14} strokeWidth={2.5} /> : <ArrowDownRight size={14} strokeWidth={2.5} />}
+                                                {aovLift >= 0 ? '+' : ''}{aovLift.toFixed(Math.abs(aovLift) < 10 ? 1 : 0)}%
+                                                <span className="font-medium text-slate-400 ml-1">vs other orders</span>
+                                            </span>
+                                        )}
+                                </>
+                            </Tile>
+
+                            <Tile label="Shopper interactions" note="Views, clicks and adds to cart across modules">
+                                <div className="text-3xl font-black text-[#0F172A] leading-none">{formatNumber(data.interactions)}</div>
+                                <Delta value={delta(data.interactions, data.previousInteractions)} period={shownDays} />
+                            </Tile>
                         </div>
-
-                        <Tile
-                            label="Orders with WiseCampaign"
-                            note={isPro ? `of ${formatNumber(totals.storeOrders)} paid orders` : 'Orders each module took part in'}
-                        >
-                            {isPro ? (
-                                <>
-                                    <div className="text-3xl font-black text-[#0F172A] leading-none">{formatNumber(totals.orders)}</div>
-                                    <Delta value={delta(totals.orders, previous.orders)} period={shownDays} />
-                                </>
-                            ) : <LockedValue compact onUnlock={() => setShowProModal(true)} />}
-                        </Tile>
-
-                        <Tile
-                            label="Average order with WiseCampaign"
-                            note={isPro ? (totals.aovOthers ? `Other orders: ${money(totals.aovOthers)}` : 'No other orders to compare with yet') : 'Compared with orders without it'}
-                        >
-                            {isPro ? (
-                                <>
-                                    <div className="text-3xl font-black text-[#0F172A] leading-none">{money(totals.aov)}</div>
-                                    {aovLift !== null && Number.isFinite(aovLift) && (
-                                        <span className={`inline-flex items-center gap-0.5 text-xs font-bold ${aovLift >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                                            {aovLift >= 0 ? <ArrowUpRight size={14} strokeWidth={2.5} /> : <ArrowDownRight size={14} strokeWidth={2.5} />}
-                                            {aovLift >= 0 ? '+' : ''}{aovLift.toFixed(Math.abs(aovLift) < 10 ? 1 : 0)}%
-                                            <span className="font-medium text-slate-400 ml-1">vs other orders</span>
-                                        </span>
-                                    )}
-                                </>
-                            ) : <LockedValue compact onUnlock={() => setShowProModal(true)} />}
-                        </Tile>
-
-                        <Tile label="Shopper interactions" note="Views, clicks and adds to cart across modules">
-                            <div className="text-3xl font-black text-[#0F172A] leading-none">{formatNumber(data.interactions)}</div>
-                            <Delta value={delta(data.interactions, data.previousInteractions)} period={shownDays} />
-                        </Tile>
-                    </div>
+                    ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                            <Tile label="Shopper interactions" note="Views, clicks and adds to cart across modules">
+                                <div className="text-3xl font-black text-[#0F172A] leading-none">{formatNumber(data.interactions)}</div>
+                                <Delta value={delta(data.interactions, data.previousInteractions)} period={shownDays} />
+                            </Tile>
+                        </div>
+                    )}
 
                     {/* Trend */}
                     <section className="bg-white rounded-2xl border border-solid border-slate-200 p-6 shadow-sm">
                         <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
                             <div>
-                                <h2 className="m-0 text-base font-black text-[#0F172A]">{isPro ? 'Revenue per day' : 'Shopper interactions per day'}</h2>
-                                {isPro ? (
+                                <h2 className="m-0 text-base font-black text-[#0F172A]">{hasMoney ? 'Revenue per day' : 'Shopper interactions per day'}</h2>
+                                {hasMoney && (
                                     <div className="flex flex-wrap items-center gap-4 mt-2 text-xs text-slate-600">
                                         <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-sm" style={{ background: ACCENT }} />Orders with WiseCampaign</span>
                                         <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-sm" style={{ background: CONTEXT }} />All paid orders</span>
                                     </div>
-                                ) : (
-                                    <p className="m-0 mt-1 text-xs text-slate-500">Revenue per day is a Pro feature.</p>
                                 )}
                             </div>
                             <div className="flex bg-slate-100 p-0.5 rounded-lg" role="group" aria-label="Show as">
@@ -463,15 +401,15 @@ export default function App() {
                         {view === 'chart' ? (
                             <TrendChart
                                 dates={dates}
-                                label={isPro ? 'Revenue per day: orders with WiseCampaign and all paid orders' : 'Shopper interactions per day'}
-                                series={isPro ? [
+                                label={hasMoney ? 'Revenue per day: orders with WiseCampaign and all paid orders' : 'Shopper interactions per day'}
+                                series={hasMoney ? [
                                     { key: 'revenue', label: 'with WiseCampaign', color: ACCENT, values: data.daily.map((d) => d.revenue) },
                                     { key: 'store', label: 'all paid orders', color: CONTEXT, values: data.daily.map((d) => d.storeRevenue) },
                                 ] : [
                                     { key: 'interactions', label: 'interactions', color: ACCENT, values: data.daily.map((d) => d.interactions) },
                                 ]}
-                                formatValue={isPro ? (v) => money(v) : (v) => formatNumber(v)}
-                                formatAxis={isPro ? (v) => compactMoney(v, currency) : compactNumber}
+                                formatValue={hasMoney ? (v) => money(v) : (v) => formatNumber(v)}
+                                formatAxis={hasMoney ? (v) => compactMoney(v, currency) : compactNumber}
                             />
                         ) : (
                             <div className="max-h-[260px] overflow-y-auto border border-solid border-slate-100 rounded-xl">
@@ -479,9 +417,9 @@ export default function App() {
                                     <thead className="sticky top-0 bg-slate-50">
                                         <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500">
                                             <th className="px-4 py-2 font-bold">Date</th>
-                                            {isPro && <th className="px-4 py-2 font-bold text-right">With WiseCampaign</th>}
-                                            {isPro && <th className="px-4 py-2 font-bold text-right">All paid orders</th>}
-                                            {isPro && <th className="px-4 py-2 font-bold text-right">Orders</th>}
+                                            {hasMoney && <th className="px-4 py-2 font-bold text-right">With WiseCampaign</th>}
+                                            {hasMoney && <th className="px-4 py-2 font-bold text-right">All paid orders</th>}
+                                            {hasMoney && <th className="px-4 py-2 font-bold text-right">Orders</th>}
                                             <th className="px-4 py-2 font-bold text-right">Interactions</th>
                                         </tr>
                                     </thead>
@@ -489,9 +427,9 @@ export default function App() {
                                         {[...data.daily].reverse().map((d) => (
                                             <tr key={d.date} className="border-0 border-t border-solid border-slate-100">
                                                 <td className="px-4 py-2 text-slate-600">{formatDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}</td>
-                                                {isPro && <td className="px-4 py-2 text-right font-semibold text-slate-900">{money(d.revenue)}</td>}
-                                                {isPro && <td className="px-4 py-2 text-right text-slate-600">{money(d.storeRevenue)}</td>}
-                                                {isPro && <td className="px-4 py-2 text-right text-slate-600">{formatNumber(d.orders)}</td>}
+                                                {hasMoney && <td className="px-4 py-2 text-right font-semibold text-slate-900">{money(d.revenue)}</td>}
+                                                {hasMoney && <td className="px-4 py-2 text-right text-slate-600">{money(d.storeRevenue)}</td>}
+                                                {hasMoney && <td className="px-4 py-2 text-right text-slate-600">{formatNumber(d.orders)}</td>}
                                                 <td className="px-4 py-2 text-right text-slate-600">{formatNumber(d.interactions)}</td>
                                             </tr>
                                         ))}
@@ -505,9 +443,11 @@ export default function App() {
                     <section className="bg-white rounded-2xl border border-solid border-slate-200 shadow-sm overflow-hidden">
                         <div className="px-6 pt-6 pb-4">
                             <h2 className="m-0 text-base font-black text-[#0F172A]">By module</h2>
-                            <p className="m-0 mt-1 text-xs text-slate-500">
-                                An order can count for more than one module, so the rows add up to more than the total above.
-                            </p>
+                            {hasMoney && (
+                                <p className="m-0 mt-1 text-xs text-slate-500">
+                                    An order can count for more than one module, so the rows add up to more than the total above.
+                                </p>
+                            )}
                         </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm border-collapse min-w-[880px]">
@@ -517,9 +457,9 @@ export default function App() {
                                         <th className="px-4 py-2.5 font-bold text-right">Seen</th>
                                         <th className="px-4 py-2.5 font-bold text-right">Engaged</th>
                                         <th className="px-4 py-2.5 font-bold text-right">Added to cart</th>
-                                        <th className="px-4 py-2.5 font-bold text-right">Orders</th>
-                                        <th className="px-4 py-2.5 font-bold text-right">Revenue</th>
-                                        <th className="px-6 py-2.5 font-bold w-[180px]">Share of revenue</th>
+                                        {hasMoney && <th className="px-4 py-2.5 font-bold text-right">Orders</th>}
+                                        {hasMoney && <th className="px-4 py-2.5 font-bold text-right">Revenue</th>}
+                                        {hasMoney && <th className="px-6 py-2.5 font-bold w-[180px]">Share of revenue</th>}
                                     </tr>
                                 </thead>
                                 <tbody style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -538,7 +478,7 @@ export default function App() {
                                                             <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${m.meta.tint}`}><Icon size={16} /></span>
                                                             <div className="min-w-0">
                                                                 <div className="flex items-center gap-2">
-                                                                    {m.on && (m.id !== 'discountmanager' || isPro) ? (
+                                                                    {m.on ? (
                                                                         <a href={adminUrl(m.meta.page)} className="font-bold text-slate-900 no-underline hover:text-blue-600">{m.meta.name}</a>
                                                                     ) : (
                                                                         <span className="font-bold text-slate-900">{m.meta.name}</span>
@@ -558,7 +498,7 @@ export default function App() {
                                                                         </button>
                                                                     )}
                                                                 </div>
-                                                                <div className="text-[11px] text-slate-500">{m.meta.credit}</div>
+                                                                {hasMoney && <div className="text-[11px] text-slate-500">{m.meta.credit}</div>}
                                                             </div>
                                                         </div>
                                                     </td>
@@ -571,17 +511,15 @@ export default function App() {
                                                         {m.meta.engaged && <div className="text-[11px] text-slate-500">{m.meta.engaged.label}</div>}
                                                     </td>
                                                     <td className="px-4 py-3.5 text-right align-top font-semibold text-slate-900">{canAdd ? formatNumber(m.addToCart) : '—'}</td>
-                                                    <td className="px-4 py-3.5 text-right align-top font-semibold text-slate-900">{proOnly(formatNumber(m.orders))}</td>
-                                                    <td className="px-4 py-3.5 text-right align-top">
-                                                        {proOnly(
-                                                            <>
-                                                                <div className="font-bold text-slate-900">{money(m.revenue)}</div>
-                                                                {m.directRevenue > 0 && <div className="text-[11px] text-slate-500">{money(m.directRevenue)} added directly</div>}
-                                                                {m.discount > 0 && <div className="text-[11px] text-slate-500">{money(m.discount)} discount given</div>}
-                                                            </>,
-                                                        )}
-                                                    </td>
-                                                    <td className="px-6 py-3.5 align-top">{shareCell(m.revenue)}</td>
+                                                    {hasMoney && <td className="px-4 py-3.5 text-right align-top font-semibold text-slate-900">{formatNumber(m.orders)}</td>}
+                                                    {hasMoney && (
+                                                        <td className="px-4 py-3.5 text-right align-top">
+                                                            <div className="font-bold text-slate-900">{money(m.revenue)}</div>
+                                                            {m.directRevenue > 0 && <div className="text-[11px] text-slate-500">{money(m.directRevenue)} added directly</div>}
+                                                            {m.discount > 0 && <div className="text-[11px] text-slate-500">{money(m.discount)} discount given</div>}
+                                                        </td>
+                                                    )}
+                                                    {hasMoney && <td className="px-6 py-3.5 align-top">{shareCell(m.revenue)}</td>}
                                                 </tr>
                                                 {open && parts.map((p) => (
                                                     <tr key={p.key} className="border-0 border-t border-solid border-slate-100 bg-slate-50/50">
@@ -595,16 +533,14 @@ export default function App() {
                                                         </td>
                                                         <td className="px-4 py-2.5 text-right align-top text-slate-700">—</td>
                                                         <td className="px-4 py-2.5 text-right align-top font-semibold text-slate-700">{p.added === null ? '—' : formatNumber(p.added)}</td>
-                                                        <td className="px-4 py-2.5 text-right align-top font-semibold text-slate-700">{proOnly(formatNumber(p.orders))}</td>
-                                                        <td className="px-4 py-2.5 text-right align-top">
-                                                            {proOnly(
-                                                                <>
-                                                                    <div className="font-bold text-slate-800">{money(p.revenue)}</div>
-                                                                    {p.sub && <div className="text-[11px] text-slate-500">{p.sub}</div>}
-                                                                </>,
-                                                            )}
-                                                        </td>
-                                                        <td className="px-6 py-2.5 align-top">{shareCell(p.revenue)}</td>
+                                                        {hasMoney && <td className="px-4 py-2.5 text-right align-top font-semibold text-slate-700">{formatNumber(p.orders)}</td>}
+                                                        {hasMoney && (
+                                                            <td className="px-4 py-2.5 text-right align-top">
+                                                                <div className="font-bold text-slate-800">{money(p.revenue)}</div>
+                                                                {p.sub && <div className="text-[11px] text-slate-500">{p.sub}</div>}
+                                                            </td>
+                                                        )}
+                                                        {hasMoney && <td className="px-6 py-2.5 align-top">{shareCell(p.revenue)}</td>}
                                                     </tr>
                                                 ))}
                                             </React.Fragment>
@@ -622,10 +558,14 @@ export default function App() {
                             <ChevronDown size={16} className="text-slate-400 transition-transform group-open:rotate-180" />
                         </summary>
                         <ul className="m-0 px-6 pb-5 pl-11 space-y-2 text-sm text-slate-600 leading-relaxed list-disc">
-                            <li><strong>Added directly:</strong> the product went into the cart through the module (Product Table, Buy Now, a video's add to cart button).</li>
-                            <li><strong>Took part:</strong> the shopper used the module in the {data.attributionDays} days before buying, for example clicked a banner or a sales popup, or added a product next to the stock bar.</li>
-                            <li><strong>Discount Manager:</strong> orders that got one of your discounts, and how much the discounts came to.</li>
-                            <li>Only paid orders (processing or completed) count, and refunds are taken off. Revenue is the order total.</li>
+                            <li><strong>Added directly:</strong> the product went into the cart through the module ({isPro ? "Product Table, Buy Now, a video's add to cart button" : 'Buy Now'}).</li>
+                            {hasMoney && (
+                                <>
+                                    <li><strong>Took part:</strong> the shopper used the module in the {data.attributionDays} days before buying, for example clicked a banner or a sales popup, or added a product next to the stock bar.</li>
+                                    <li><strong>Discount Manager:</strong> orders that got one of your discounts, and how much the discounts came to.</li>
+                                    <li>Only paid orders (processing or completed) count, and refunds are taken off. Revenue is the order total.</li>
+                                </>
+                            )}
                             <li>No names, emails or IP addresses are stored, only daily counts. Search engines and bots are ignored{data.settings.excludeAdmins ? ', and so are admins' : ''}.</li>
                         </ul>
                     </details>

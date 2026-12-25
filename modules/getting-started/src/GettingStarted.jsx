@@ -23,6 +23,10 @@ import {
     ArrowRight
 } from "lucide-react";
 
+// Modules that ship only with wiseCampaign Pro: listed only with an active Pro license, which adds their pages.
+// Every module has a free part now (Pro adds to WiseVideo Commerce, Product Table and Discount Manager).
+const PRO_MODULES = [];
+
 // A module's item in the WiseCampaign admin menu
 const menuItem = (slug) =>
     document.querySelector(`#toplevel_page_wisecampaign_getting_started .wp-submenu a[href$="page=${slug}"]`)?.closest("li");
@@ -81,7 +85,7 @@ const GettingStarted = () => {
             menuSlug: "wise_banner_v2",
             menuTitle: "wiseBanner",
             title: "WiseBanner",
-            desc: "High-converting banners with countdowns and animated CTAs.",
+            desc: isPro ? "High-converting banners with countdowns and animated CTAs." : "High-converting banners with countdowns and coupon codes.",
             icon: Target,
             iconColor: "text-rose-500",
             iconBg: "bg-rose-50 border border-rose-100",
@@ -159,7 +163,7 @@ const GettingStarted = () => {
             menuSlug: "wise_video_commerce",
             menuTitle: "WiseVideo Commerce",
             title: "WiseVideo",
-            desc: "High-impact video galleries and product video replacements.",
+            desc: isPro ? "Product videos in the gallery and shoppable reels under Add to Cart." : "Product videos in the gallery, with a Buy Now card on the video.",
             icon: Clapperboard,
             iconColor: "text-slate-700",
             iconBg: "bg-slate-100 border border-slate-200",
@@ -172,7 +176,7 @@ const GettingStarted = () => {
             menuSlug: "wise_product_table",
             menuTitle: "Product Table",
             title: "Product Table",
-            desc: "Fast, responsive product tables with quick ordering and custom filters.",
+            desc: isPro ? "Fast, responsive product tables with quick ordering and custom filters." : "Fast, responsive product tables with search and quick ordering.",
             icon: Table,
             iconColor: "text-cyan-600",
             iconBg: "bg-cyan-50 border border-cyan-100",
@@ -185,13 +189,13 @@ const GettingStarted = () => {
             menuSlug: "wisecampaign_discount_manager",
             menuTitle: "Discount Manager",
             title: "Discount Manager",
-            desc: "Advanced conditional discounts, BOGO, bulk rules, and spend rewards.",
+            desc: isPro ? "Advanced conditional discounts, BOGO, bulk rules, and spend rewards." : "Percentage or fixed discounts on chosen products and categories, with sale badges and cart notices.",
             icon: BadgePercent,
             iconColor: "text-emerald-600",
             iconBg: "bg-emerald-50 border border-emerald-100",
             activeColor: "bg-emerald-600",
             linkColor: "text-emerald-600 hover:text-emerald-700",
-            link: isPro ? "admin.php?page=wisecampaign_discount_manager" : "https://wisemattic.com/wisecampaign/pricing"
+            link: "admin.php?page=wisecampaign_discount_manager"
         }
     ];
 
@@ -223,11 +227,14 @@ const GettingStarted = () => {
         return () => clearTimeout(timer);
     }, [saveError]);
 
-    const modules = defaultModules.map((m) => ({ ...m, active: !!states[m.id] }));
+    const modules = defaultModules
+        .filter((m) => !PRO_MODULES.includes(m.id) || isPro)
+        .map((m) => ({ ...m, active: !!states[m.id] }));
     const activeCount = modules.filter((m) => m.active).length;
 
-    // Discount Manager has an admin page only with an active Pro license
-    const hasMenuPage = (id) => id !== "discountmanager" || isPro;
+    // Modules that ship with wiseCampaign Pro have an admin page only with an active Pro license
+    const isProModule = (id) => PRO_MODULES.includes(id);
+    const hasMenuPage = (id) => !isProModule(id) || isPro;
 
     const setModule = async (id, enabled) => {
         setStates((prev) => ({ ...prev, [id]: enabled }));
@@ -276,7 +283,7 @@ const GettingStarted = () => {
         },
         {
             q: "Is there a free trial?",
-            a: "The core WiseCampaign plugin is 100% free with essential conversion features. You can upgrade to WiseCampaign Pro with our 14-day money-back guarantee to unlock advanced dynamic discount rules, unlimited video carousels, and priority support."
+            a: "The core WiseCampaign plugin is 100% free with essential conversion features. You can upgrade to WiseCampaign Pro with our 14-day money-back guarantee to unlock advanced dynamic discount rules, shoppable video reels, and priority support."
         }
     ];
 
@@ -643,7 +650,7 @@ const GettingStarted = () => {
                                             3
                                         </div>
                                         <span className="text-xs font-semibold text-slate-800">
-                                            Choose Top / Bottom & sticky mode
+                                            {isPro ? "Choose Top / Bottom & sticky mode" : "Pick a template and colors"}
                                         </span>
                                     </div>
 
@@ -680,77 +687,73 @@ const GettingStarted = () => {
                             </div>
                         </div>
 
-                        {/* 2. OMNIPOTENT DISCOUNT MANAGEMENT (DARK CARD) */}
-                        <div className="bg-[#0B0F19] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm text-white relative overflow-hidden">
-                            {/* Premium Pill Badge */}
-                            <span className="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-purple-300 border border-white/10">
-                                Premium
-                            </span>
+                        {/* 2. OMNIPOTENT DISCOUNT MANAGEMENT (DARK CARD), wiseCampaign Pro */}
+                        {isPro && (
+                            <div className="bg-[#0B0F19] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm text-white relative overflow-hidden">
+                                {/* Premium Pill Badge */}
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-purple-300 border border-white/10">
+                                    Premium
+                                </span>
 
-                            {/* Title */}
-                            <h3 className="text-sm sm:text-base font-bold mt-2.5 text-white tracking-tight leading-snug">
-                                Omnipotent <span className="text-[#818CF8]">Discount</span> Management
-                            </h3>
+                                {/* Title */}
+                                <h3 className="text-sm sm:text-base font-bold mt-2.5 text-white tracking-tight leading-snug">
+                                    Omnipotent <span className="text-[#818CF8]">Discount</span> Management
+                                </h3>
 
-                            {/* Subtitle */}
-                            <p className="text-slate-400 text-[11px] mt-1 leading-relaxed font-normal">
-                                Mix pricing logic, reward customers, and drive faster checkouts — zero code.
-                            </p>
+                                {/* Subtitle */}
+                                <p className="text-slate-400 text-[11px] mt-1 leading-relaxed font-normal">
+                                    Mix pricing logic, reward customers, and drive faster checkouts — zero code.
+                                </p>
 
-                            {/* Capabilities Grid */}
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 mt-3.5 text-[10px] sm:text-[11px] text-slate-300 font-medium">
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-purple-400">✦</span>
-                                    <span>Simple Discounts</span>
+                                {/* Capabilities Grid */}
+                                <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 mt-3.5 text-[10px] sm:text-[11px] text-slate-300 font-medium">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-purple-400">✦</span>
+                                        <span>Simple Discounts</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-purple-400">✦</span>
+                                        <span>BOGO</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-purple-400">✦</span>
+                                        <span>Buy X Get Y</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-purple-400">✦</span>
+                                        <span>Bulk Rules</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-purple-400">✦</span>
+                                        <span>Spend Rewards</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-purple-400">✦</span>
+                                        <span>Next Order</span>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-purple-400">✦</span>
-                                    <span>BOGO</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-purple-400">✦</span>
-                                    <span>Buy X Get Y</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-purple-400">✦</span>
-                                    <span>Bulk Rules</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-purple-400">✦</span>
-                                    <span>Spend Rewards</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-purple-400">✦</span>
-                                    <span>Next Order</span>
-                                </div>
-                            </div>
 
-                            {/* CTA Button */}
-                            {isPro && !states.discountmanager ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setModule("discountmanager", true)}
-                                    disabled={savingId === "discountmanager"}
-                                    className="w-full mt-4 py-2.5 bg-[#059669] hover:bg-[#047857] active:scale-[0.98] text-white font-semibold rounded-xl text-center flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-950/40 text-xs cursor-pointer"
+                                {/* CTA Button */}
+                                {!states.discountmanager ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setModule("discountmanager", true)}
+                                        disabled={savingId === "discountmanager"}
+                                        className="w-full mt-4 py-2.5 bg-[#059669] hover:bg-[#047857] active:scale-[0.98] text-white font-semibold rounded-xl text-center flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-950/40 text-xs cursor-pointer"
+                                    >
+                                        <span>Turn On Discount Manager</span>
+                                    </button>
+                                ) : (
+                                <a
+                                    href="admin.php?page=wisecampaign_discount_manager"
+                                    className="w-full mt-4 py-2.5 bg-[#059669] hover:bg-[#047857] active:scale-[0.98] text-white font-semibold rounded-xl text-center flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-950/40 text-xs"
                                 >
-                                    <span>Turn On Discount Manager</span>
-                                </button>
-                            ) : (
-                            <a
-                                href={
-                                    isPro
-                                        ? "admin.php?page=wisecampaign_discount_manager"
-                                        : "https://wisemattic.com/wisecampaign/pricing"
-                                }
-                                target={isPro ? "_self" : "_blank"}
-                                rel="noopener noreferrer"
-                                className="w-full mt-4 py-2.5 bg-[#059669] hover:bg-[#047857] active:scale-[0.98] text-white font-semibold rounded-xl text-center flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-950/40 text-xs"
-                            >
-                                <span>Manage Discounts</span>
-                                <ArrowRight className="w-3.5 h-3.5" />
-                            </a>
-                            )}
-                        </div>
+                                    <span>Manage Discounts</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                </a>
+                                )}
+                            </div>
+                        )}
 
                         {/* 3. HELP & COMMUNITY CARD */}
                         <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-sm">

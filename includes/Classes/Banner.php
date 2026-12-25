@@ -2,6 +2,10 @@
 
 namespace WISECAMPAIGN\Classes;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 use Exception;
 use WISECAMPAIGN\Traits\SingletonTrait;
 use WP_REST_Request;
@@ -86,18 +90,20 @@ class Banner
 
             $this->check_and_set_active($data);
 
-            $bg_image = isset($_FILES['bg_image']) ? $_FILES['bg_image'] : (isset($_POST['bg_image']) ? $_POST['bg_image'] : null);
+            $files = $request->get_file_params();
+            $bg_image = $files['bg_image'] ?? null;
 
             if (is_array($bg_image)) {
                 // If bg_image is an uploaded file, handle the image upload.
                 $image_url = $this->handle_image_upload($bg_image);
                 $data['bg_image'] = $image_url ? $image_url : null;
             } else {
-                // If bg_image is a link or null, directly assign it.
-                $data['bg_image'] = $request->get_param('bg_image');
+                // If bg_image is a link or null, store the cleaned link.
+                $bg_link = $request->get_param('bg_image');
+                $data['bg_image'] = is_string($bg_link) && $bg_link !== '' ? esc_url_raw($bg_link) : null;
             }
 
-            $bogo_img_src = isset($_FILES['bogo_img_src']) ? $_FILES['bogo_img_src'] : null;
+            $bogo_img_src = $files['bogo_img_src'] ?? null;
 
 
             if ($bogo_img_src) {
@@ -119,7 +125,6 @@ class Banner
 
             return new WP_REST_Response(ucfirst($operation).' successful', 200);
         } catch (Exception $e) {
-            error_log($e->getMessage());
             return new WP_REST_Response('Error '.$operation.' data: '.$e->getMessage(), 500);
         }
     }
@@ -167,8 +172,9 @@ class Banner
         }
         $request_params = $request->get_json_params();
         if (!$request_params) {
-            $request_params = $_POST;
+            $request_params = $request->get_body_params();
         }
+        $request_params = is_array($request_params) ? $request_params : [];
         // Filter sanitized_data to keep only those keys that exist in request_params,
         // but ensure to keep false and null values as valid entries.
         return array_filter($sanitized_data, function ($key) use ($request_params) {
@@ -253,14 +259,13 @@ class Banner
     {
         global $wpdb;
         try {
-            $data = $wpdb->get_results("SELECT * FROM $this->table_name WHERE is_active = 1 ", ARRAY_A);
+            $data = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}wc_banners WHERE is_active = 1", ARRAY_A);
             if ($data === null) {
                 throw new Exception('Database query failed: '.$wpdb->last_error);
             }
 
             return new WP_REST_Response($data ?: 'No data found', $data ? 200 : 404);
         } catch (Exception $e) {
-            error_log($e->getMessage());
             return new WP_REST_Response('Error retrieving data: '.$e->getMessage(), 500);
         }
     }
@@ -269,14 +274,13 @@ class Banner
     {
         global $wpdb;
         try {
-            $data = $wpdb->get_row("SELECT * FROM $this->table_name where is_selected = true", ARRAY_A);
+            $data = $wpdb->get_row("SELECT * FROM {$wpdb->prefix}wc_banners WHERE is_selected = true", ARRAY_A);
             if ($data === null) {
                 throw new Exception('Database query failed: '.$wpdb->last_error);
             }
 
             return new WP_REST_Response($data ?: 'No data found', $data ? 200 : 404);
         } catch (Exception $e) {
-            error_log($e->getMessage());
             return new WP_REST_Response('Error retrieving data: '.$e->getMessage(), 500);
         }
     }
@@ -361,7 +365,7 @@ class Banner
         dbDelta($sql);
 
         // Check if the table contains any rows
-        $row_count = $wpdb->get_var("SELECT COUNT(*) FROM $this->table_name");
+        $row_count = $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}wc_banners");
 
         // If the table is not empty, truncate it
         if ($row_count == 0) {
@@ -384,13 +388,13 @@ class Banner
         }
 
         foreach ($banners as $banner) {
-            $existing_banner = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$this->table_name} WHERE id = %d",  $banner['id']));
+            $existing_banner = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}wc_banners WHERE id = %d", $banner['id']));
 
             if ($existing_banner) {
                 $wpdb->update($this->table_name, ['is_active' => 1], ['id' => $banner['id']]);
             } else {
                 // Insert new default data
-                $inserted = $wpdb->insert($this->table_name, array(
+                $wpdb->insert($this->table_name, array(
                         'id' => $banner['id'], 'cat_id' => $banner['cat_id'], 'width' => $banner['width'],
                         'height' => $banner['height'], 'wise_campaign_url' => $banner['wise_campaign_url'],
                         'is_selected' => $banner['is_selected'], 'bg_image' => $banner['bg_image'],
@@ -435,10 +439,6 @@ class Banner
                     )
 
                 );
-
-                if ($inserted === false) {
-                    error_log('Failed to insert banner with ID '.$banner['id'].': '.$wpdb->last_error);
-                }
             }
         }
     }

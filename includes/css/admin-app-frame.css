@@ -1,0 +1,42 @@
+/*
+ * wiseCampaign module apps (mount elements with the "wisecampaign-app" class) fill the screen next to
+ * the admin menu, as the block editor does. In the page flow, a long admin menu made the page taller
+ * than the app and left an empty strip below it.
+ *
+ * Loaded on the pages listed by Menu::app_frame_pages() (filter: wisecampaign_app_frame_pages).
+ */
+.wisecampaign-app {
+    position: fixed;
+    top: 32px;
+    right: 0;
+    bottom: 0;
+    left: 160px;
+    /* Pages set the mount to width: 100%; here the offsets decide the size */
+    width: auto !important;
+    margin: 0 !important;
+    /* The app's own popups, menus and toasts open over the app, never under the admin menu */
+    contain: layout;
+}
+
+.folded .wisecampaign-app {
+    left: 36px;
+}
+
+/* The app's root takes the frame's height instead of the screen's */
+.wisecampaign-app > * {
+    height: 100% !important;
+}
+
+@media only screen and (max-width: 960px) {
+    .auto-fold .wisecampaign-app {
+        left: 36px;
+    }
+}
+
+@media only screen and (max-width: 782px) {
+    .wisecampaign-app,
+    .auto-fold .wisecampaign-app {
+        top: 46px;
+        left: 0;
+    }
+}

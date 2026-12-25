@@ -3,10 +3,10 @@ import { AlertCircle, BarChart3, ExternalLink, Gift, Loader2, MessageSquarePlus,
 import SettingsPanel, { TABS } from './components/SettingsPanel.jsx';
 import Preview from './components/Preview.jsx';
 import Customers from './components/Customers.jsx';
-import Analytics from './components/Analytics.jsx';
-import { Notice, ProBadge, Toast } from './components/ui.jsx';
+import { Notice, Toast } from './components/ui.jsx';
 import PerformanceCard from '../../shared/PerformanceCard.jsx';
 import { api, money, pointValue } from './points.jsx';
+import { useExtension } from '../../shared/extensions.js';
 
 const FEATURE_REQUEST_URL = 'https://wisecampaign.canny.io/feature-requests';
 
@@ -16,7 +16,7 @@ const snapshot = (settings) => JSON.stringify({ ...settings, enabled: undefined 
 const VIEWS = [
     { id: 'settings', label: 'Settings', icon: <Settings2 size={15} /> },
     { id: 'customers', label: 'Customers', icon: <Users size={15} /> },
-    { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={15} />, pro: true },
+    { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={15} />, pro: true }, // wiseCampaign Pro's view
 ];
 
 export default function App() {
@@ -33,7 +33,9 @@ export default function App() {
     const notify = useCallback((t) => setToast(t), []);
     const closeToast = useCallback(() => setToast(null), []);
     const isDirty = status === 'ready' && snapshot(settings) !== saved;
-    const isPro = !!data?.isPro;
+    // Options and views wiseCampaign Pro adds (modules/shared/extensions.js)
+    const ext = useExtension('wise-rewards');
+    const ProAnalytics = ext.Analytics || null;
 
     const load = useCallback(async () => {
         setStatus('loading');
@@ -128,7 +130,7 @@ export default function App() {
 
                 <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
                     <div className="flex bg-slate-100 p-1 rounded-md">
-                        {VIEWS.map((v) => (
+                        {VIEWS.filter((v) => !v.pro || ProAnalytics).map((v) => (
                             <button
                                 key={v.id}
                                 type="button"
@@ -137,7 +139,6 @@ export default function App() {
                             >
                                 {v.icon}
                                 {v.label}
-                                {v.pro && !isPro && <ProBadge />}
                             </button>
                         ))}
                     </div>
@@ -205,7 +206,7 @@ export default function App() {
 
                         <div className="px-4 pt-4 pb-2">
                             <div className="flex bg-slate-100 p-1 rounded-md">
-                                {TABS.map((t) => (
+                                {TABS.filter((t) => !t.pro || ext.BoostPanel).map((t) => (
                                     <button
                                         key={t.id}
                                         type="button"
@@ -213,7 +214,6 @@ export default function App() {
                                         className={`flex-1 flex items-center justify-center gap-1 py-1.5 text-xs font-bold rounded-lg transition-all ${tab === t.id ? 'bg-white shadow-sm text-[#0F172A]' : 'text-slate-500 hover:text-slate-700'}`}
                                     >
                                         {t.label}
-                                        {t.pro && !isPro && <ProBadge />}
                                     </button>
                                 ))}
                             </div>
@@ -224,7 +224,7 @@ export default function App() {
                                 tab={tab}
                                 settings={settings}
                                 update={update}
-                                isPro={isPro}
+                                ext={ext}
                                 currency={data.currency}
                                 couponsEnabled={data.couponsEnabled}
                                 accountUrl={data.accountUrl}
@@ -262,7 +262,7 @@ export default function App() {
                     {view === 'customers' ? (
                         <Customers settings={settings} currency={data.currency} notify={notify} />
                     ) : (
-                        <Analytics isPro={isPro} settings={settings} currency={data.currency} />
+                        ProAnalytics && <ProAnalytics settings={settings} currency={data.currency} />
                     )}
                 </main>
             )}

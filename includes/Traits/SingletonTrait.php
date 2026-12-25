@@ -2,6 +2,10 @@
 
 namespace WISECAMPAIGN\Traits;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 trait SingletonTrait
 {
     /**

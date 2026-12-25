@@ -3,21 +3,19 @@
 use WISECAMPAIGN\Classes\SalesNotification;
 
 /*
- * Plugin Name:       wiseCampaign - WooCommerce Conversions Made Easy
+ * Plugin Name:       wiseCampaign – Side Cart, Countdown Timer, Exit Intent Popup & Loyalty Points for WooCommerce
  * Plugin URI:        https://wisemattic.com/wisecampaign
- * Description:       Take Your WooCommerce Store to the Next Level with wiseCampaign: Top Bar Banners, StockBar, Doscounts, Direct Checkout, Sales Notifications and More!
- * Version:           2.3.0
- * Requires at least: 5.8
+ * Description:       Increase WooCommerce average order value with a side cart and free shipping bar, countdown timer bar, exit intent popup, loyalty points, sales popups, stock scarcity bar and automatic discounts.
+ * Version:           2.4.0
+ * Requires at least: 6.2
  * Requires PHP:      7.4
- * Tested up to:      7.1
  * WC requires at least: 4.0
- * WC tested up to:   11.2
+ * WC tested up to:   11.4
  * Author:            Wisemattic
  * Author URI:        https://wisemattic.com/
  * License:           GPL v2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       wisecampaign
- * Domain Path:       /languages
  */
 
 // Prevent direct access
@@ -26,7 +24,7 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('WISECAMPAIGN_VERSION')) {
-    define('WISECAMPAIGN_VERSION', '2.3.0');
+    define('WISECAMPAIGN_VERSION', '2.4.0');
 }
 
 
@@ -106,6 +104,26 @@ add_action('before_woocommerce_init', function () {
 });
 
 
+/**
+ * wiseCampaign Pro before 2.4.0 expects Pro code that this version moved into Pro, so some of
+ * its features stay hidden until it is updated.
+ */
+add_action('admin_notices', function () {
+    if (!defined('WISECAMPAIGN_PRO_VERSION') || version_compare(WISECAMPAIGN_PRO_VERSION, '2.4.0', '>=') || !current_user_can('update_plugins')) {
+        return;
+    }
+    printf(
+        '<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
+        esc_html(sprintf(
+            /* translators: %s: installed wiseCampaign Pro version */
+            __('wiseCampaign Pro %s is older than this version of wiseCampaign needs. Update wiseCampaign Pro to 2.4.0 or later; until then some of its features stay hidden.', 'wisecampaign'),
+            WISECAMPAIGN_PRO_VERSION
+        )),
+        esc_url(admin_url('plugins.php')),
+        esc_html__('Go to Plugins', 'wisecampaign')
+    );
+});
+
 // Autoload required classes using Composer
 require_once plugin_dir_path(__FILE__) . 'vendor/autoload.php';
 
@@ -125,11 +143,20 @@ if (WISECAMPAIGN_HAS_WC) {
         require_once plugin_dir_path(__FILE__) . 'includes/features/wiseCart.php';
     }
     // Lowercase "features": the folder name is case-sensitive on Linux servers.
+    // WiseVideo Commerce: product videos in the gallery (wiseCampaign Pro adds shoppable reels through its hooks)
     if (Modules::is_enabled('wisevideo')) {
         require_once plugin_dir_path(__FILE__) . 'includes/features/WiseVideoCommerce.php';
     }
+    // Product Table: [product_table id="N"] (wiseCampaign Pro adds designs, columns, sources, filters and "add selected")
     if (Modules::is_enabled('producttable')) {
         require_once plugin_dir_path(__FILE__) . 'includes/features/WiseProductTable.php';
+    }
+    // Discount Manager: "Simple" discounts (wiseCampaign Pro adds more discount types through its hooks)
+    if (Modules::is_enabled('discountmanager')) {
+        foreach (['DiscountManager', 'DiscountListTable', 'DiscountApplier', 'GlobalPromotions', 'Discounts'] as $wisecampaign_discount_class) {
+            require_once plugin_dir_path(__FILE__) . 'includes/features/discounts/' . $wisecampaign_discount_class . '.php';
+        }
+        unset($wisecampaign_discount_class);
     }
 }
 
@@ -170,7 +197,7 @@ class Wisecampaign
         $this->appsero_init_tracker_wisecampaign();
 
         add_action('plugins_loaded', function () {
-            do_action('plugin_a_loaded');
+            do_action('wisecampaign_loaded');
         });
     }
 
@@ -273,26 +300,31 @@ class Wisecampaign
             if (Modules::is_enabled('wisecart')) {
                 WISECAMPAIGN\Features\WiseCart::getInstance();
             }
-            if (Modules::is_enabled('producttable')) {
-                \WISECAMPAIGN\Features\WiseProductTable::getInstance();
-            }
             if (Modules::is_enabled('rewards')) {
                 \WISECAMPAIGN\Rewards\Rewards::getInstance();
             }
+            if (Modules::is_enabled('wisevideo')) {
+                \WISECAMPAIGN\Features\WiseVideoCommerce::getInstance();
+            }
+            if (Modules::is_enabled('producttable')) {
+                \WISECAMPAIGN\Features\WiseProductTable::getInstance();
+            }
+            if (Modules::is_enabled('discountmanager')) {
+                \WISECAMPAIGN\Features\Discounts\Discounts::getInstance();
+            }
         }
 
-        // Pages keep their [product_table] shortcodes while the module is off: print nothing instead of the raw tag
-        if (!Modules::is_enabled('producttable')) {
-            add_shortcode('product_table', '__return_empty_string');
-        }
+        // While Product Table is off (or WooCommerce is missing), pages keep their [product_table] shortcodes:
+        // print nothing instead of the raw tag.
+        add_action('init', function () {
+            if (!shortcode_exists('product_table')) {
+                add_shortcode('product_table', '__return_empty_string');
+            }
+        }, 99);
 
         if (Modules::is_enabled('banner')) {
             WiseBannerV2::getInstance();
             BannerAnalytics::getInstance();
-        }
-
-        if (WISECAMPAIGN_HAS_WC && Modules::is_enabled('wisevideo')) {
-            \WISECAMPAIGN\Features\WiseVideoCommerce::getInstance();
         }
 
         // Theme fixes; after_setup_theme so a theme previewed in the Customizer counts as the active one

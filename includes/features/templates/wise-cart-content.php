@@ -11,6 +11,8 @@
 if (!defined('ABSPATH')) {
     exit;
 }
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- Included inside wiseCart::render_cart_content(), so the variables are local. woocommerce_* are WooCommerce's own cart hooks; the wisecart_* hooks are used by wiseCampaign Pro.
 $wiseCart = \WISECAMPAIGN\Features\WiseCart::getInstance();
 $cart = WC()->cart;
 $count = $cart ? $cart->get_cart_contents_count() : 0;
@@ -63,14 +65,14 @@ $show_prices = $wiseCart->get_option('wc_show_product_prices') === 'yes';
                     <div class="wisecart-item">
                         <?php if ($wiseCart->get_option('wc_show_product_images') === 'yes'): ?>
                             <div class="wisecart-item-image">
-                                <a href="<?php echo esc_url($product_permalink); ?>" tabindex="-1"><?php echo $_product->get_image('thumbnail'); ?></a>
+                                <a href="<?php echo esc_url($product_permalink); ?>" tabindex="-1"><?php echo wp_kses($_product->get_image('thumbnail'), \WISECAMPAIGN\Classes\Kses::markup()); ?></a>
                             </div>
                         <?php endif; ?>
 
                         <div class="wisecart-item-details">
                             <a href="<?php echo esc_url($product_permalink); ?>"
                                 class="wisecart-item-name"><?php echo wp_kses_post($_product->get_name()); ?></a>
-                            <?php echo wc_get_formatted_cart_item_data($cart_item); ?>
+                            <?php echo wp_kses_post(wc_get_formatted_cart_item_data($cart_item)); ?>
                             <div class="wisecart-item-meta">
                                 <?php if ($wiseCart->get_option('wc_show_quantity_pickers') === 'yes'): ?>
                                     <div class="wisecart-qty">
@@ -113,14 +115,14 @@ $show_prices = $wiseCart->get_option('wc_show_product_prices') === 'yes';
                             <?php endif; ?>
                             <?php if ($wiseCart->get_option('wc_show_delete_buttons') === 'yes'): ?>
                                 <?php
-                                echo apply_filters('woocommerce_cart_item_remove_link', sprintf(
+                                echo wp_kses_post(apply_filters('woocommerce_cart_item_remove_link', sprintf(
                                     '<a href="%s" class="remove wisecart-item-remove" aria-label="%s" data-product_id="%s" data-cart_item_key="%s">%s</a>',
                                     esc_url(wc_get_cart_remove_url($cart_item_key)),
                                     esc_attr(sprintf(/* translators: %s: product name */ __('Remove %s from your cart', 'wisecampaign'), wp_strip_all_tags($_product->get_name()))),
                                     esc_attr($_product->get_id()),
                                     esc_attr($cart_item_key),
                                     esc_html__('Remove', 'wisecampaign')
-                                ), $cart_item_key);
+                                ), $cart_item_key));
                                 ?>
                             <?php endif; ?>
                         </div>
@@ -134,7 +136,7 @@ $show_prices = $wiseCart->get_option('wc_show_product_prices') === 'yes';
                         <summary><?php esc_html_e('Have a coupon?', 'wisecampaign'); ?></summary>
                         <div class="wisecart-coupon-form">
                             <input type="text" name="coupon_code" class="input-text"
-                                placeholder="<?php esc_attr_e('Coupon code', 'woocommerce'); ?>" />
+                                placeholder="<?php esc_attr_e('Coupon code', 'wisecampaign'); ?>" />
                             <button type="button"
                                 class="button wisecart-apply-coupon-btn"><?php esc_html_e('Apply', 'wisecampaign'); ?></button>
                         </div>
@@ -148,7 +150,7 @@ $show_prices = $wiseCart->get_option('wc_show_product_prices') === 'yes';
 
                 <div class="wisecart-actions">
                     <a href="<?php echo esc_url(wc_get_checkout_url()); ?>"
-                        class="button wisecart-checkout-button"><?php esc_html_e('Checkout', 'woocommerce'); ?></a>
+                        class="button wisecart-checkout-button"><?php esc_html_e('Checkout', 'wisecampaign'); ?></a>
                     <?php $wiseCart->render_savings($cart); ?>
                     <?php if ($wiseCart->get_option('wc_show_keep_shopping') === 'yes'): ?>
                         <button type="button"

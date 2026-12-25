@@ -18,7 +18,7 @@ const TITLE_ID = 'wise-banner-v2-popup-title';
  * and remembers it for the configured number of days. Impressions are counted when the
  * popup opens, not on page load, so the click-through rate stays honest.
  */
-const StorefrontPopup = ({ config, tracking, isPro, effectLayer = null, preview = false }) => {
+const StorefrontPopup = ({ config, tracking, seasonal = null, ctaAnimations = null, effectLayer = null, preview = false }) => {
     const touch = useMemo(isTouchDevice, []);
     // An admin's preview opens the popup right away, on any device, and is not remembered
     const allowed = useMemo(
@@ -83,18 +83,19 @@ const StorefrontPopup = ({ config, tracking, isPro, effectLayer = null, preview 
         <PopupShell
             onClose={close}
             isMobileMode={isMobileMode}
-            maxWidth={getPopupWidth(config, isPro)}
+            maxWidth={getPopupWidth(config, seasonal)}
             closeColor={config.headlineColor}
             labelledBy={TITLE_ID}
         >
             <PopupContent
                 config={config}
-                isPro={isPro}
+                seasonal={seasonal}
+                ctaAnimations={ctaAnimations}
                 isMobileMode={isMobileMode}
                 onTrack={onTrack}
                 onClose={close}
                 effectLayer={effectLayer}
-                showBranding={!isPro || !config.hideBranding}
+                showBranding={config.showBranding === true}
                 titleId={TITLE_ID}
             />
         </PopupShell>

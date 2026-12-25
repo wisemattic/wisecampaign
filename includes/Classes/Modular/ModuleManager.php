@@ -2,6 +2,10 @@
 
 namespace WISECAMPAIGN\Classes\Modular;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /**
  * ModuleManager
  * 
@@ -12,6 +16,7 @@ class ModuleManager
 {
     private static $instance = null;
     private $modules = [];
+    private $extensions = [];
     private $plugin_path;
     private $plugin_url;
 
@@ -37,7 +42,8 @@ class ModuleManager
      * Register a new module
      * 
      * @param string $id Unique module ID
-     * @param array $config Configuration (name, menu_slug, path, etc)
+     * @param array $config Configuration (name, menu_slug, path, etc). wiseCampaign Pro passes base_path and
+     *                      base_url to load a module that ships with Pro from its own folder.
      */
     public function register_module($id, $config)
     {
@@ -47,10 +53,33 @@ class ModuleManager
             'module_path' => 'modules/' . $id,
             'entry_point' => 'src/main.jsx',
             'handle' => 'wise-' . $id . '-app',
-            'dev_port' => 5173
+            'dev_port' => 5173,
+            'base_path' => $this->plugin_path,
+            'base_url' => $this->plugin_url,
         ];
 
-        $this->modules[$id] = array_merge($defaults, $config);
+        $module = array_merge($defaults, $config);
+        $module['base_path'] = trailingslashit($module['base_path']);
+        $module['base_url'] = trailingslashit($module['base_url']);
+        $this->modules[$id] = $module;
+    }
+
+    /**
+     * Register an add-on script for a module's app (see modules/shared/extensions.js).
+     * It loads right after the app's own script, from the add-on plugin's Vite build.
+     *
+     * @param string $module_id The module the add-on extends
+     * @param array  $config    base_path, base_url and module_path of the add-on build; entry_point
+     */
+    public function register_extension($module_id, $config)
+    {
+        $extension = array_merge([
+            'entry_point' => 'src/main.jsx',
+        ], $config);
+        $extension['base_path'] = trailingslashit($extension['base_path']);
+        $extension['base_url'] = trailingslashit($extension['base_url']);
+        $extension['handle'] = 'wise-' . $module_id . '-ext-' . count($this->extensions[$module_id] ?? []);
+        $this->extensions[$module_id][] = $extension;
     }
 
     /**
@@ -76,22 +105,22 @@ class ModuleManager
             // Enqueue WordPress Media
             wp_enqueue_media();
 
-            $module_dist_path = $this->plugin_path . $module['module_path'] . '/dist/';
-            $module_dist_url = $this->plugin_url . $module['module_path'] . '/dist/';
+            $module_dist_path = $module['base_path'] . $module['module_path'] . '/dist/';
+            $module_dist_url = $module['base_url'] . $module['module_path'] . '/dist/';
 
             $manifest = $this->get_manifest($module_dist_path);
 
             if ($manifest && isset($manifest[$module['entry_point']])) {
                 $entry = $manifest[$module['entry_point']];
 
-                // Enqueue CSS
+                // Enqueue CSS; the Inter font is bundled with the plugin (assets/fonts)
                 if (isset($entry['css'])) {
                     foreach ($entry['css'] as $css_file) {
                         wp_enqueue_style(
                             $module['handle'] . '-style-' . md5($css_file),
                             $module_dist_url . $css_file,
-                            [],
-                            null
+                            [\WISECAMPAIGN\Classes\Fonts::register('Inter')],
+                            WISECAMPAIGN_VERSION
                         );
                     }
                 }
@@ -100,38 +129,40 @@ class ModuleManager
                 wp_enqueue_script(
                     $module['handle'],
                     $module_dist_url . $entry['file'],
-                    [],
-                    null,
+                    self::react_deps(),
+                    WISECAMPAIGN_VERSION,
                     true
                 );
 
                 // Add module type
                 add_filter('script_loader_tag', function ($tag, $handle, $src) use ($module) {
                     if ($handle === $module['handle']) {
-                        return '<script type="module" src="' . esc_url($src) . '"></script>';
+                        return self::module_script_tag($tag);
                     }
                     return $tag;
                 }, 10, 3);
 
+                $this->enqueue_extensions($id, $module['handle']);
+
             } else {
-                // FALLBACK: Dev mode
-                if (defined('WP_DEBUG') && WP_DEBUG) {
+                // Development only: the Vite dev server, when WISECAMPAIGN_VITE_DEV is true in wp-config.php
+                if (self::vite_dev()) {
                     $dev_port = isset($module['dev_port']) ? $module['dev_port'] : 5173;
                     $dev_url = "http://localhost:{$dev_port}/";
 
-                    wp_enqueue_script('vite-client-' . $id, $dev_url . '@vite/client', [], null, true);
+                    wp_enqueue_script('vite-client-' . $id, $dev_url . '@vite/client', self::react_deps(), WISECAMPAIGN_VERSION, true);
 
                     wp_enqueue_script(
                         $module['handle'] . '-dev',
                         $dev_url . $module['entry_point'],
                         ['vite-client-' . $id],
-                        null,
+                        WISECAMPAIGN_VERSION,
                         true
                     );
 
                     add_filter('script_loader_tag', function ($tag, $handle, $src) use ($module, $id) {
                         if (in_array($handle, [$module['handle'] . '-dev', 'vite-client-' . $id])) {
-                            return '<script type="module" src="' . esc_url($src) . '"></script>';
+                            return self::module_script_tag($tag);
                         }
                         return $tag;
                     }, 10, 3);
@@ -139,7 +170,7 @@ class ModuleManager
             }
 
             // Localize for module
-            $localization_handle = (defined('WP_DEBUG') && WP_DEBUG && !($manifest && isset($manifest[$module['entry_point']])))
+            $localization_handle = (self::vite_dev() && !($manifest && isset($manifest[$module['entry_point']])))
                 ? $module['handle'] . '-dev'
                 : $module['handle'];
 
@@ -189,6 +220,70 @@ class ModuleManager
                 ]
             ]);
         }
+    }
+
+    /**
+     * Add-on scripts run after the app's script (module scripts run in document order), so the
+     * app has shared its React before an add-on uses it. Admin pages call this for each module;
+     * a module's storefront app (wiseBanner) calls it after enqueuing its own script.
+     *
+     * @param string $module_id  The module the add-ons extend
+     * @param string $app_handle The app script's handle
+     */
+    public function enqueue_extensions($module_id, $app_handle)
+    {
+        foreach ($this->extensions[$module_id] ?? [] as $extension) {
+            $dist_path = $extension['base_path'] . $extension['module_path'] . '/dist/';
+            $dist_url = $extension['base_url'] . $extension['module_path'] . '/dist/';
+            $manifest = $this->get_manifest($dist_path);
+            if (!$manifest || !isset($manifest[$extension['entry_point']])) {
+                continue;
+            }
+            $entry = $manifest[$extension['entry_point']];
+            foreach ($entry['css'] ?? [] as $css_file) {
+                wp_enqueue_style($extension['handle'] . '-style-' . md5($css_file), $dist_url . $css_file, [], WISECAMPAIGN_VERSION);
+            }
+            wp_enqueue_script($extension['handle'], $dist_url . $entry['file'], [$app_handle], WISECAMPAIGN_VERSION, true);
+            $handle = $extension['handle'];
+            add_filter('script_loader_tag', function ($tag, $tag_handle, $src) use ($handle) {
+                if ($tag_handle === $handle) {
+                    return self::module_script_tag($tag);
+                }
+                return $tag;
+            }, 10, 3);
+        }
+    }
+
+    /**
+     * Script dependencies of the apps: the React that WordPress ships (the bundles are built
+     * against it, see modules/shared/wpReact.js). react-jsx-runtime came with WordPress 6.6.
+     */
+    public static function react_deps()
+    {
+        $deps = ['react', 'react-dom'];
+        if (wp_script_is('react-jsx-runtime', 'registered')) {
+            $deps[] = 'react-jsx-runtime';
+        }
+        return $deps;
+    }
+
+    /**
+     * Whether the apps load from the Vite dev server (development only).
+     */
+    private static function vite_dev()
+    {
+        return defined('WISECAMPAIGN_VITE_DEV') && WISECAMPAIGN_VITE_DEV;
+    }
+
+    /**
+     * Turns WordPress's tag for an enqueued script into a JavaScript module tag: adds
+     * type="module" to the tag that loads the file and drops an older type attribute.
+     * Used from script_loader_tag filters.
+     */
+    public static function module_script_tag($tag)
+    {
+        $tag = preg_replace('/\stype=(["\'])text\/javascript\1/', '', $tag);
+        return preg_replace('/<script(?=[^>]*\ssrc=)/', '<script type="module"', $tag, 1);
     }
 
     private function get_manifest($dist_path)

@@ -135,7 +135,7 @@ export const TextArea = ({ id, value, onChange, rows = 3, placeholder }) => (
     />
 );
 
-export const OptionCard = ({ selected, locked = false, disabled = false, onClick, children, className = '' }) => (
+export const OptionCard = ({ selected, disabled = false, onClick, children, className = '' }) => (
     <button
         type="button"
         onClick={onClick}
@@ -146,7 +146,7 @@ export const OptionCard = ({ selected, locked = false, disabled = false, onClick
                 ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed'
                 : selected
                     ? 'border-blue-600 bg-blue-50/50 text-blue-600 shadow-sm font-black cursor-pointer'
-                    : `border-slate-200 bg-white text-slate-600 cursor-pointer ${locked ? 'hover:border-amber-300' : 'hover:border-slate-300'}`
+                    : 'border-slate-200 bg-white text-slate-600 cursor-pointer hover:border-slate-300'
         } ${className}`}
     >
         {children}

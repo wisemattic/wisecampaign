@@ -87,7 +87,6 @@ class Admin
             'settings'       => Settings::get(),
             'defaults'       => Settings::defaults(),
             'stats'          => Ledger::stats(30),
-            'isPro'          => Settings::is_pro(),
             'hasWc'          => $has_wc,
             'couponsEnabled' => $has_wc && wc_coupons_enabled(),
             'currency'       => $has_wc ? [

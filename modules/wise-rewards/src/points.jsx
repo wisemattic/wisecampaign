@@ -25,8 +25,6 @@ export const api = async (path = '', { method = 'GET', body } = {}) => {
     return payload;
 };
 
-export const UPGRADE_URL = 'https://wisemattic.com/wisecampaign/pricing';
-
 export const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0);
 
 // Points before rounding: 4.99 at 2 points per 1 is 9.98

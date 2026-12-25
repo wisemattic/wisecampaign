@@ -1,9 +1,18 @@
 /**
- * WiseVideo Commerce boxes on the product edit screen: the main product video,
- * the gallery videos and the reels. Ids are kept in hidden inputs as "1,2,3".
+ * WiseVideo Commerce boxes on the product edit screen: the main product video and the video lists
+ * printed by WiseVideoCommerce::render_video_list() (gallery videos, and lists add-ons add).
+ * Ids are kept in hidden inputs as "1,2,3".
  */
 jQuery(function ($) {
     'use strict';
+
+    // Translated in WiseVideoCommerce::enqueue_admin_assets()
+    const i18n = Object.assign({
+        selectVideo: 'Select Product Video',
+        useVideo: 'Use this video',
+        updateVideo: 'Update product video',
+        setVideo: 'Set product video'
+    }, window.wiseVideoCommerceAdmin || {});
 
     // Primary Product Video
     let videoFrame;
@@ -12,8 +21,8 @@ jQuery(function ($) {
 
         if (!videoFrame) {
             videoFrame = wp.media({
-                title: 'Select Product Video',
-                button: { text: 'Use this video' },
+                title: i18n.selectVideo,
+                button: { text: i18n.useVideo },
                 library: { type: 'video' },
                 multiple: false
             });
@@ -25,7 +34,7 @@ jQuery(function ($) {
                 $('#wisecampaign-video-preview').prop('hidden', false);
                 $('#wisecampaign-video-placeholder').prop('hidden', true);
                 $('#wisecampaign-remove-product-video').prop('hidden', false);
-                $('#wisecampaign-set-product-video').text('Update product video');
+                $('#wisecampaign-set-product-video').text(i18n.updateVideo);
             });
         }
 
@@ -39,15 +48,15 @@ jQuery(function ($) {
         $('#wisecampaign-video-preview').prop('hidden', true);
         $('#wisecampaign-video-placeholder').prop('hidden', false);
         $(this).prop('hidden', true);
-        $('#wisecampaign-set-product-video').text('Set product video');
+        $('#wisecampaign-set-product-video').text(i18n.setVideo);
     });
 
     /**
-     * A sortable list of videos (gallery or reels) backed by a hidden input.
+     * A sortable list of videos backed by a hidden input. The list's data attributes name the input,
+     * the add button and the media library window's texts.
      */
-    function videoList(listSel, inputSel, addSel, removeClass, frameTitle, buttonText) {
-        const $list = $(listSel);
-        const $input = $(inputSel);
+    function videoList($list) {
+        const $input = $($list.data('input'));
         let frame;
 
         // The input always follows the order of the list
@@ -62,16 +71,17 @@ jQuery(function ($) {
                 return;
             }
             const $video = $('<video muted preload="metadata"></video>').attr('src', attachment.url + '#t=0.5');
-            const $remove = $('<button type="button" aria-label="Remove video"><span class="dashicons dashicons-no-alt"></span></button>').addClass(removeClass);
+            const $remove = $('<button type="button" class="wcvc-remove-video"><span class="dashicons dashicons-no-alt"></span></button>')
+                .attr('aria-label', $list.find('.wcvc-remove-video').first().attr('aria-label') || 'Remove video');
             $('<li></li>').attr('data-id', attachment.id).append($video, $remove).appendTo($list);
         }
 
-        $(addSel).on('click', function (e) {
+        $($list.data('add')).on('click', function (e) {
             e.preventDefault();
             if (!frame) {
                 frame = wp.media({
-                    title: frameTitle,
-                    button: { text: buttonText },
+                    title: $list.data('title'),
+                    button: { text: $list.data('button') },
                     library: { type: 'video' },
                     multiple: true
                 });
@@ -85,7 +95,7 @@ jQuery(function ($) {
             frame.open();
         });
 
-        $list.on('click', '.' + removeClass, function (e) {
+        $list.on('click', '.wcvc-remove-video', function (e) {
             e.preventDefault();
             $(this).closest('li').remove();
             sync();
@@ -96,6 +106,7 @@ jQuery(function ($) {
         }
     }
 
-    videoList('#wisecampaign-video-gallery-list', '#wisecampaign-product-video-gallery-ids', '#wisecampaign-add-video-gallery', 'remove-gallery-video', 'Add Videos to Gallery', 'Add to gallery');
-    videoList('#wisecampaign-reels-list', '#wisecampaign-product-reels-ids', '#wisecampaign-add-reels', 'remove-reel-video', 'Add Videos to Reels', 'Add to reels');
+    $('.wcvc-video-list').each(function () {
+        videoList($(this));
+    });
 });

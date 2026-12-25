@@ -133,6 +133,8 @@ const StyleSketch = ({ id, active }) => (
 );
 
 export default function App() {
+    // Discount Manager comes with wiseCampaign Pro; mention it only when Pro is active
+    const hasDiscountManager = !!window.wiseModuleData?.pro?.isActive;
     const [data, setData] = useState(null);
     const [settings, setSettings] = useState(null);
     const [saved, setSaved] = useState('');
@@ -482,7 +484,7 @@ export default function App() {
                                                 <Hint>
                                                     {data.goals.length
                                                         ? `Goals: ${data.goals.map((g) => g.label).join(', ')}.`
-                                                        : 'No goals yet, so the preview shows an example. Set a minimum amount on WooCommerce Free shipping, or add a Total Spend discount in Discount Manager (PRO).'}
+                                                        : `No goals yet, so the preview shows an example. Set a minimum amount on WooCommerce Free shipping${hasDiscountManager ? ', or add a Total Spend discount in Discount Manager' : ''}.`}
                                                 </Hint>
                                                 <div className="space-y-1.5">
                                                     <FieldLabel htmlFor="wct-free-note">Free delivery line</FieldLabel>
@@ -497,7 +499,7 @@ export default function App() {
                                                         placeholder="Leave empty to hide it"
                                                         className="w-full bg-white border border-solid border-slate-200 rounded-xl px-4 py-3 text-sm font-bold outline-none focus:border-blue-500 transition-all shadow-sm"
                                                     />
-                                                    <Hint>Second line while free delivery is the next reward. {'{threshold}'} shows the minimum amount, {'{amount}'} what is still missing. Discount Manager rules (PRO) have their own "wiseCart line".</Hint>
+                                                    <Hint>Second line while free delivery is the next reward. {'{threshold}'} shows the minimum amount, {'{amount}'} what is still missing.{hasDiscountManager && ' Discount Manager rules have their own "wiseCart line".'}</Hint>
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <FieldLabel htmlFor="wct-done-note">When every reward is unlocked</FieldLabel>

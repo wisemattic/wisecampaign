@@ -1,6 +1,7 @@
 /**
- * WiseVideo Commerce storefront: gallery thumbnails, the product card's Buy Now button,
- * reels that play while in view, and the reels lightbox.
+ * WiseVideo Commerce storefront: gallery thumbnails and the product card's Buy Now button.
+ * Before it scrolls to the product form, Buy Now fires "wcvc:showform" on document, so add-ons
+ * can close whatever covers the page.
  */
 (function () {
     'use strict';
@@ -81,7 +82,7 @@
 
         // Variable and other products need options picked first: show the form
         if (button.dataset.wcvcBuy !== 'add') {
-            closeLightbox();
+            document.dispatchEvent(new CustomEvent('wcvc:showform'));
             form.scrollIntoView({ behavior: 'smooth', block: 'center' });
             var firstField = form.querySelector('select, input[type="number"]');
             if (firstField) {
@@ -104,117 +105,4 @@
             }, 2500);
         }
     });
-
-    // -----------------------------------------------------------------
-    // Reels: autoplay only while visible, so a page of reels stays light
-    // -----------------------------------------------------------------
-    var reelsBlock = document.querySelector('.wcvc-reels');
-    var reels = reelsBlock ? Array.prototype.slice.call(reelsBlock.querySelectorAll('.wcvc-reel')) : [];
-
-    if (reelsBlock && reelsBlock.classList.contains('is-autoplay') && 'IntersectionObserver' in window) {
-        var observer = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-                var v = entry.target.querySelector('video');
-                if (entry.isIntersecting) {
-                    var p = v.play();
-                    if (p && p.then) {
-                        p.then(function () {
-                            entry.target.classList.add('is-playing');
-                        }).catch(function () {});
-                    }
-                } else {
-                    v.pause();
-                    entry.target.classList.remove('is-playing');
-                }
-            });
-        }, { threshold: 0.5 });
-        reels.forEach(function (reel) {
-            observer.observe(reel);
-        });
-    }
-
-    // -----------------------------------------------------------------
-    // Lightbox
-    // -----------------------------------------------------------------
-    var lightbox = document.querySelector('.wcvc-lightbox');
-    var lightboxVideo = lightbox ? lightbox.querySelector('.wcvc-lightbox__video') : null;
-    var current = 0;
-    var lastFocus = null;
-
-    function show(index) {
-        current = (index + reels.length) % reels.length;
-        lightboxVideo.src = reels[current].dataset.src;
-        var p = lightboxVideo.play();
-        if (p && p.catch) {
-            p.catch(function () {});
-        }
-    }
-
-    function openLightbox(index) {
-        if (!lightbox) {
-            return;
-        }
-        lastFocus = document.activeElement;
-        lightbox.hidden = false;
-        document.body.classList.add('wcvc-lightbox-open');
-        lightboxVideo.muted = false;
-        lightbox.classList.remove('is-muted');
-        track('play');
-        show(index);
-        lightbox.querySelector('.wcvc-lightbox__close').focus();
-    }
-
-    function closeLightbox() {
-        if (!lightbox || lightbox.hidden) {
-            return;
-        }
-        lightboxVideo.pause();
-        lightboxVideo.removeAttribute('src');
-        lightboxVideo.load();
-        lightbox.hidden = true;
-        document.body.classList.remove('wcvc-lightbox-open');
-        if (lastFocus) {
-            lastFocus.focus();
-        }
-    }
-
-    reels.forEach(function (reel, index) {
-        reel.addEventListener('click', function () {
-            openLightbox(index);
-        });
-    });
-
-    if (lightbox) {
-        lightbox.addEventListener('click', function (e) {
-            if (e.target === lightbox || e.target.closest('.wcvc-lightbox__close')) {
-                closeLightbox();
-            } else if (e.target.closest('.wcvc-lightbox__prev')) {
-                show(current - 1);
-            } else if (e.target.closest('.wcvc-lightbox__next')) {
-                show(current + 1);
-            } else if (e.target.closest('.wcvc-lightbox__sound')) {
-                lightboxVideo.muted = !lightboxVideo.muted;
-                lightbox.classList.toggle('is-muted', lightboxVideo.muted);
-            } else if (e.target === lightboxVideo) {
-                if (lightboxVideo.paused) {
-                    lightboxVideo.play();
-                } else {
-                    lightboxVideo.pause();
-                }
-            }
-        });
-
-        document.addEventListener('keydown', function (e) {
-            if (lightbox.hidden) {
-                return;
-            }
-            if (e.key === 'Escape') {
-                closeLightbox();
-            } else if (e.key === 'ArrowLeft' && reels.length > 1) {
-                show(current - 1);
-            } else if (e.key === 'ArrowRight' && reels.length > 1) {
-                show(current + 1);
-            }
-        });
-    }
 })();

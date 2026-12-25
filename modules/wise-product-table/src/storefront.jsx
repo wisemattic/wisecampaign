@@ -1,11 +1,14 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import ProductTable from './ProductTable.jsx';
+import { exposeHost } from '../../shared/extensions.js';
 
 /**
  * Storefront entry: mounts every [product_table] on the page. Each shortcode prints a
  * .wpt-root element and a JSON script with the same data-wpt-instance.
+ * Add-on scripts that load after this one (wiseCampaign Pro) render inside the tables with this React.
  */
+exposeHost('wise-product-table');
 
 const config = window.wiseProductTable || {};
 

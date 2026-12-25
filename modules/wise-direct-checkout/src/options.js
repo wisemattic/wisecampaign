@@ -1,4 +1,5 @@
-// Option ids must match the whitelists in includes/features/direct-checkout.php.
+// Option ids must match the whitelists in includes/features/direct-checkout.php and, for the Pro
+// choices, wiseCampaign Pro's ProDirectCheckout.
 
 export const DEFAULT_SETTINGS = {
     dc_enabled: '0',
@@ -16,7 +17,9 @@ export const DEFAULT_SETTINGS = {
     dc_display_on: [],
 };
 
-// Settings that only take effect with a PRO license.
+// Settings whose other choices come with wiseCampaign Pro (it sends them as addonOptions with the
+// settings, and their styles in its own stylesheet). Without it the defaults above apply and the other
+// choices aren't shown.
 export const PRO_KEYS = ['dc_button_template', 'dc_button_icon', 'dc_button_animation', 'dc_button_hover', 'dc_button_position'];
 
 export const TEMPLATES = [

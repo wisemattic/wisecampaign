@@ -44,17 +44,7 @@ const CLASSIC_POPUP_STYLE = {
     secondsLabel: 'Sec'
 };
 
-const SEASONAL_POPUP_STYLE = {
-    halloween: { headlineSize: '38px', subHeadlineSize: '17px' },
-    blackfriday: { headlineSize: '44px', subHeadlineSize: '16px' },
-    newyear: { headlineSize: '36px', subHeadlineSize: '17px' },
-    christmas: { headlineSize: '38px', subHeadlineSize: '17px' },
-    valentine: { headlineSize: '36px', subHeadlineSize: '17px' },
-    eid: { headlineSize: '36px', subHeadlineSize: '17px' },
-    flashsale: { headlineSize: '44px', subHeadlineSize: '16px' }
-};
-
-// "Before you go" copy per template. Seasonal popups show the sub-headline above the headline.
+// "Before you go" copy per template.
 export const POPUP_TEMPLATE_COPY = {
     'holiday-gradient': {
         headline: "Wait! Don't Leave Yet",
@@ -88,140 +78,14 @@ export const POPUP_TEMPLATE_COPY = {
         headlineHighlight: '',
         subHeadline: 'On 12-month plans and longer. Your code is below.',
         ctaText: 'Claim Offer'
-    },
-    'halloween-haunted-night': {
-        subHeadline: 'Leaving already? 🎃',
-        headline: "Don't Get Spooked by",
-        headlineHighlight: 'Full Price',
-        ctaText: 'Grab the Deal'
-    },
-    'halloween-pumpkin-patch': {
-        subHeadline: 'Wait! A treat before you go 🍬',
-        headline: 'Take 40% Off',
-        headlineHighlight: 'Everything',
-        ctaText: 'Claim My Treat'
-    },
-    'halloween-witching-hour': {
-        subHeadline: 'One last spell before you leave 🕸️',
-        headline: 'Bewitching Savings',
-        headlineHighlight: 'Just for You',
-        ctaText: 'Claim Offer'
-    },
-    'blackfriday-gold-rush': {
-        subHeadline: "Wait! Don't miss out",
-        headline: 'Black Friday',
-        headlineHighlight: 'Extra Savings',
-        ctaText: 'Shop Now'
-    },
-    'blackfriday-red-alert': {
-        subHeadline: 'Before you go 🔥',
-        headline: 'Doorbusters End',
-        headlineHighlight: 'Soon',
-        ctaText: 'Grab the Deal'
-    },
-    'blackfriday-cyber-neon': {
-        subHeadline: 'Logging off? 💻',
-        headline: 'Cyber Deals',
-        headlineHighlight: "Won't Wait",
-        ctaText: 'Shop Cyber Deals'
-    },
-    'newyear-midnight-fireworks': {
-        subHeadline: 'Wait! ✨',
-        headline: 'Start the Year',
-        headlineHighlight: 'With Savings',
-        ctaText: 'Shop the Sale'
-    },
-    'newyear-golden-countdown': {
-        subHeadline: 'Before the clock strikes ⏳',
-        headline: "Don't Miss the",
-        headlineHighlight: 'Countdown Deal',
-        ctaText: 'Celebrate & Save'
-    },
-    'newyear-champagne-toast': {
-        subHeadline: 'Leaving the party? 🥂',
-        headline: 'Pop the Bubbly,',
-        headlineHighlight: 'Save Big',
-        ctaText: 'Toast to Savings'
-    },
-    'flashsale-lightning': {
-        subHeadline: 'Wait! ⚡',
-        headline: 'This Deal Ends',
-        headlineHighlight: 'Tonight',
-        ctaText: 'Grab It Now'
-    },
-    'flashsale-rocket': {
-        subHeadline: 'Leaving already? 🚀',
-        headline: 'Launch Your',
-        headlineHighlight: 'Savings',
-        ctaText: 'Blast Off'
-    },
-    'flashsale-stopwatch': {
-        subHeadline: 'Hurry ⏱️',
-        headline: "Time's Almost Up",
-        headlineHighlight: 'Save Now',
-        ctaText: 'Beat the Clock'
-    },
-    'christmas-snowy-village': {
-        subHeadline: 'Wait! A gift before you go 🎁',
-        headline: 'Unwrap',
-        headlineHighlight: 'Extra Savings',
-        ctaText: 'Unwrap My Gift'
-    },
-    'christmas-cozy-tree': {
-        subHeadline: 'Leaving so soon? 🎄',
-        headline: 'Your Holiday Deal',
-        headlineHighlight: 'Is Waiting',
-        ctaText: 'Claim My Deal'
-    },
-    'christmas-santa-sleigh': {
-        subHeadline: "Don't miss the sleigh 🦌",
-        headline: 'Last Call for',
-        headlineHighlight: 'Christmas Savings',
-        ctaText: 'Shop Before Santa'
-    },
-    'valentine-heart-balloons': {
-        subHeadline: 'Before you go 💘',
-        headline: 'A Little Love',
-        headlineHighlight: 'From Us to You',
-        ctaText: 'Claim My Gift'
-    },
-    'valentine-love-letter': {
-        subHeadline: 'We wrote you a note 💌',
-        headline: "Here's a Sweet",
-        headlineHighlight: 'Discount',
-        ctaText: 'Open My Offer'
-    },
-    'valentine-rose-garden': {
-        subHeadline: 'Leaving already? 🌹',
-        headline: "Don't Leave",
-        headlineHighlight: 'Empty-Handed',
-        ctaText: 'Get My Discount'
-    },
-    'eid-mosque-skyline': {
-        subHeadline: 'Eid Mubarak 🌙',
-        headline: 'A Special Gift',
-        headlineHighlight: 'Before You Go',
-        ctaText: 'Claim My Eid Gift'
-    },
-    'eid-lantern-night': {
-        subHeadline: 'Wait! ✨',
-        headline: 'Your Eid Offer',
-        headlineHighlight: 'Is Still Glowing',
-        ctaText: 'Shop the Eid Sale'
-    },
-    'eid-golden-crescent': {
-        subHeadline: "Don't miss out 🤲",
-        headline: 'Blessed Savings',
-        headlineHighlight: 'Just for You',
-        ctaText: 'Get My Discount'
     }
 };
 
-/** Popup sizing and copy for a template, applied over its banner design. */
-export const getPopupTemplateOverrides = (template) => {
-    const layout = template.config.layout || 'classic';
-    return {
-        ...(SEASONAL_POPUP_STYLE[layout] || CLASSIC_POPUP_STYLE),
-        ...(POPUP_TEMPLATE_COPY[template.id] || {})
-    };
+/**
+ * Popup sizing and copy for a template, applied over its banner design. Templates from
+ * wiseCampaign Pro bring their own (`template.popup`).
+ */
+export const getPopupTemplateOverrides = (template) => template.popup || {
+    ...CLASSIC_POPUP_STYLE,
+    ...(POPUP_TEMPLATE_COPY[template.id] || {})
 };

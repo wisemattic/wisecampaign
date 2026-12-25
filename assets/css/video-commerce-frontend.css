@@ -101,8 +101,7 @@
     pointer-events: none;
 }
 
-.wcvc-thumb__play,
-.wcvc-reel__play {
+.wcvc-thumb__play {
     position: absolute;
     top: 50%;
     left: 50%;
@@ -141,7 +140,7 @@
 }
 
 /* -----------------------------------------------------------------
- * Product card (on the main video on phones, and in the lightbox)
+ * Product card with Buy Now (on the main video on phones; add-ons print it in other places too)
  * ----------------------------------------------------------------- */
 .wcvc-card {
     position: absolute;
@@ -244,203 +243,8 @@
     to { transform: translateY(0); opacity: 1; }
 }
 
-/* -----------------------------------------------------------------
- * Reels under Add to Cart
- * ----------------------------------------------------------------- */
-.wcvc-reels {
-    margin: 28px 0;
-}
-
-.wcvc-reels__title {
-    margin: 0 0 12px;
-    font-size: 14px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #0f172a;
-}
-
-.wcvc-reels__list {
-    display: flex;
-    gap: 12px;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: #cbd5e1 transparent;
-}
-
-.wcvc-reel {
-    position: relative;
-    flex: 0 0 132px;
-    aspect-ratio: 9 / 16;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    border: 0;
-    border-radius: 16px;
-    background: #e2e8f0;
-    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.35);
-    cursor: pointer;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.wcvc-reel:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.45);
-}
-
-.wcvc-reel video {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    pointer-events: none;
-}
-
-.wcvc-reel__play {
-    width: 40px;
-    height: 40px;
-    padding: 11px 10px 11px 12px;
-    transition: opacity 0.2s ease;
-}
-
-/* While a reel plays on its own, the play button only shows on hover */
-.wcvc-reels.is-autoplay .wcvc-reel.is-playing .wcvc-reel__play {
-    opacity: 0;
-}
-
-.wcvc-reels.is-autoplay .wcvc-reel.is-playing:hover .wcvc-reel__play {
-    opacity: 1;
-}
-
-.wcvc-reel svg,
-.wcvc-lightbox svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-
-/* -----------------------------------------------------------------
- * Lightbox
- * ----------------------------------------------------------------- */
-.wcvc-lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 100000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    background: rgba(2, 6, 23, 0.88);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    animation: wcvcFade 0.25s ease;
-}
-
-.wcvc-lightbox[hidden] {
-    display: none;
-}
-
-.wcvc-lightbox__inner {
-    position: relative;
-    width: min(420px, 100%);
-    max-height: 92vh;
-    aspect-ratio: 9 / 16;
-    overflow: hidden;
-    border-radius: 22px;
-    background: #000000;
-    box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
-    animation: wcvcPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.wcvc-lightbox__video {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    cursor: pointer;
-}
-
-.wcvc-lightbox .wcvc-card {
-    bottom: 16px;
-}
-
-.wcvc-lightbox__btn {
-    position: absolute;
-    z-index: 4;
-    width: 40px;
-    height: 40px;
-    margin: 0;
-    padding: 10px;
-    border: 0;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.18);
-    color: #ffffff;
-    backdrop-filter: blur(6px);
-    cursor: pointer;
-    transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.wcvc-lightbox__btn:hover {
-    background: rgba(255, 255, 255, 0.3);
-}
-
-.wcvc-lightbox__close {
-    top: 14px;
-    right: 14px;
-}
-
-.wcvc-lightbox__close:hover {
-    transform: rotate(90deg);
-}
-
-.wcvc-lightbox__sound {
-    top: 14px;
-    left: 14px;
-}
-
-.wcvc-lightbox__sound .wcvc-mute,
-.wcvc-lightbox.is-muted .wcvc-lightbox__sound .wcvc-wave {
-    display: none;
-}
-
-.wcvc-lightbox.is-muted .wcvc-lightbox__sound .wcvc-mute {
-    display: inline;
-}
-
-.wcvc-lightbox__prev,
-.wcvc-lightbox__next {
-    top: 50%;
-    margin-top: -20px;
-}
-
-.wcvc-lightbox__prev {
-    left: 10px;
-}
-
-.wcvc-lightbox__next {
-    right: 10px;
-}
-
-body.wcvc-lightbox-open {
-    overflow: hidden;
-}
-
-@keyframes wcvcFade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@keyframes wcvcPop {
-    from { transform: scale(0.92); }
-    to { transform: scale(1); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .wcvc-card,
-    .wcvc-lightbox,
-    .wcvc-lightbox__inner {
+    .wcvc-card {
         animation: none;
     }
 }

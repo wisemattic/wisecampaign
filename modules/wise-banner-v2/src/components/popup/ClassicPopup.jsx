@@ -1,21 +1,20 @@
 import React from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import {
-    CTA_ANIMATION_CLASSES,
     getBackgroundStyle,
     usePopupCountdown,
     timerUnits,
     useCopyCode,
     useCtaAction,
     CouponTicket,
-    DeclineLink,
-    Branding
+    DeclineLink
 } from './parts';
-
-const CLASSIC_ANIMATIONS = { ...CTA_ANIMATION_CLASSES, glow: 'animate-glow-pulse' };
+import { useExtension } from '../../../../shared/extensions.js';
 
 /** Popup card for the basic templates: the banner's colors in a centered, stacked layout. */
-const ClassicPopup = ({ config: c, isPro, isMobileMode = false, isPreview = false, onTrack, onClose, effectLayer = null, showBranding = false, titleId }) => {
+const ClassicPopup = ({ config: c, ctaAnimations = null, isMobileMode = false, isPreview = false, onTrack, onClose, effectLayer = null, showBranding = false, titleId }) => {
+    // An add-on's credit link (wiseCampaign Pro)
+    const Credit = useExtension('wise-banner-v2').Credit || null;
     const { timeLeft, expired } = usePopupCountdown(c);
     const { copied, copy } = useCopyCode(c.couponCode, { isPreview, onCopied: () => onTrack && onTrack('copy') });
     const cta = useCtaAction({ config: c, isPreview, onTrack, onClose, copy });
@@ -23,7 +22,8 @@ const ClassicPopup = ({ config: c, isPro, isMobileMode = false, isPreview = fals
     const headlineSize = parseInt(c.headlineSize, 10) || 30;
     const subSize = parseInt(c.subHeadlineSize, 10) || 15;
     const highlightColor = c.highlightColor || '#FCD34D';
-    const ctaAnimation = isPro ? (c.ctaAnimation || 'none') : 'none';
+    // Pro's button animation classes (config.ctaAnimation)
+    const ctaClass = (ctaAnimations && ctaAnimations[c.ctaAnimation]) || '';
     // An ended countdown would only show zeros, so it is hidden instead.
     const showTimer = c.showTimer && !(expired && !c.enableRecursion && !isPreview);
 
@@ -159,7 +159,7 @@ const ClassicPopup = ({ config: c, isPro, isMobileMode = false, isPreview = fals
                     <a
                         href={c.ctaUrl || '#'}
                         onClick={cta.onClick}
-                        className={`w-full flex items-center justify-center gap-2 no-underline cursor-pointer transition-all hover:brightness-105 active:scale-[0.98] ${CLASSIC_ANIMATIONS[ctaAnimation] || ''}`}
+                        className={`w-full flex items-center justify-center gap-2 no-underline cursor-pointer transition-all hover:brightness-105 active:scale-[0.98] ${ctaClass}`}
                         style={{
                             maxWidth: 320,
                             marginTop: 24,
@@ -195,9 +195,9 @@ const ClassicPopup = ({ config: c, isPro, isMobileMode = false, isPreview = fals
                     </div>
                 )}
 
-                {showBranding && (
+                {showBranding && Credit && (
                     <div style={{ marginTop: 16 }}>
-                        <Branding color={c.headlineColor} />
+                        <Credit color={c.headlineColor} />
                     </div>
                 )}
             </div>

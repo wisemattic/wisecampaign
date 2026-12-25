@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+/* Inter comes from assets/fonts/inter.css (bundled with the plugin), enqueued with this stylesheet */
 
 /* NOTE: @tailwind base (Preflight) is intentionally excluded here.
    It resets global browser styles and bleeds into the theme's design.

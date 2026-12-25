@@ -9,27 +9,41 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * WiseProductTable Feature (PRO)
+ * Wise Product Table
  *
- * Saved product tables shown with [product_table id="N"]. The admin editor is the React module
- * modules/wise-product-table; the storefront table is that module's storefront.jsx bundle.
+ * Saved product tables shown with [product_table id="N"]: image, name, price and an Add to cart button with a
+ * quantity box, products from the whole store or chosen categories, search and sorting. The admin editor is
+ * the React module modules/wise-product-table; the storefront table is that module's storefront.jsx bundle.
+ *
+ * Add-ons extend it through these hooks (and their admin and storefront parts through
+ * window.wiseCampaignExtensions, module 'wise-product-table'):
+ * - filter wisecampaign_product_table_columns / _sources: more column and product source ids
+ * - filter wisecampaign_product_table_table_defaults / _label_defaults: more table options and texts
+ * - filter wisecampaign_product_table_sanitize_table ($clean, $input, $saved): sanitize their table options
+ * - filter wisecampaign_product_table_sanitize ($settings, $input): sanitize their settings (design, template)
+ * - filter wisecampaign_product_table_settings ($settings, $saved): settings as the editor and tables get them
+ * - filter wisecampaign_product_table_source_args (null, $args, $table): product query of their sources
+ * - filter wisecampaign_product_table_empty_reason (null, $table, $name): why a table of theirs is empty
+ * - filter wisecampaign_product_table_store: more store data for the editor (tags, products)
+ * - action wisecampaign_product_table_styles / _frontend_assets: their styles and storefront script
  */
 class WiseProductTable {
     use SingletonTrait;
+
+    /**
+     * Version of the hooks above. Add-ons check it before they build on this class.
+     */
+    const API = 1;
 
     private $option_name = 'wisecampaign_product_table_settings';
 
     public function __construct() {
         add_action('rest_api_init', [$this, 'register_api_routes']);
+        // The admin page and its React app are registered by Menu and ModuleManager (wisecampaign.php)
         add_shortcode('product_table', [$this, 'render_product_table_shortcode']);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_admin_styles']);
         // Storefront add to cart: ?wc-ajax=wise_product_table_add
         add_action('wc_ajax_wise_product_table_add', [$this, 'ajax_add_to_cart']);
-    }
-
-    private function is_license_active() {
-        return class_exists('\WISECAMPAIGNPRO\Classes\ProPluginLicense')
-            && \WISECAMPAIGNPRO\Classes\ProPluginLicense::getInstance()->is_activated();
     }
 
     /**
@@ -39,9 +53,9 @@ class WiseProductTable {
      */
 
     /**
-     * Look of every table. Keep in sync with DESIGN_DEFAULTS in modules/wise-product-table/src/options.js.
+     * Look of every table (the Slate look). Keep in sync with DESIGN_DEFAULTS in modules/wise-product-table/src/options.js.
      */
-    private function get_design_defaults() {
+    public function get_design_defaults() {
         return [
             'headerBg'        => '#f8fafc',
             'headerText'      => '#1e293b',
@@ -63,45 +77,45 @@ class WiseProductTable {
     }
 
     private function get_label_defaults() {
-        return [
+        $labels = [
             'addToCart'         => __('Add to cart', 'wisecampaign'),
             'added'             => __('Added', 'wisecampaign'),
             'selectOptions'     => __('Select options', 'wisecampaign'),
             'viewProduct'       => __('View product', 'wisecampaign'),
-            'bulkSingular'      => __('Add 1 item for {total}', 'wisecampaign'),
-            'bulkPlural'        => __('Add {items} items for {total}', 'wisecampaign'),
-            'bulkHint'          => __('Tick products to add several at once', 'wisecampaign'),
             'searchPlaceholder' => __('Search products…', 'wisecampaign'),
             'noProducts'        => __('No products found.', 'wisecampaign'),
             'noResults'         => __('No products match your search.', 'wisecampaign'),
         ];
+        return array_merge((array) apply_filters('wisecampaign_product_table_label_defaults', $labels), $labels);
     }
 
     /**
      * A new table. Keep in sync with newTable() in modules/wise-product-table/src/options.js.
      */
     private function get_table_defaults() {
-        return [
+        $defaults = [
             'id'          => 1,
             'name'        => 'All Products',
             'source'      => 'all',
             'categories'  => [],
-            'tags'        => [],
-            'products'    => [],
             'inStockOnly' => false,
-            'columns'     => ['image', 'name', 'summary', 'price', 'buy'],
+            'columns'     => ['image', 'name', 'price', 'buy'],
             'showQty'     => true,
-            'bulkCart'    => 'above',
             'showSearch'  => true,
-            'showFilters' => true,
             'sortBy'      => 'menu_order',
             'perPage'     => 10,
             'limit'       => 100,
         ];
+        // Add-ons add their options and may change the columns of a new table
+        return array_merge($defaults, (array) apply_filters('wisecampaign_product_table_table_defaults', $defaults));
     }
 
     private function get_columns() {
-        return ['image', 'name', 'sku', 'summary', 'categories', 'tags', 'stock', 'price', 'buy'];
+        return array_values(array_unique(array_merge(['image', 'name', 'price', 'buy'], (array) apply_filters('wisecampaign_product_table_columns', []))));
+    }
+
+    private function get_sources() {
+        return array_values(array_unique(array_merge(['all', 'categories'], (array) apply_filters('wisecampaign_product_table_sources', []))));
     }
 
     private function get_default_settings() {
@@ -115,28 +129,38 @@ class WiseProductTable {
         ];
     }
 
-    /**
-     * Saved settings over the defaults. Without a Pro license the module always reads as inactive.
-     */
-    public function get_settings() {
+    private function get_saved() {
         $saved = get_option($this->option_name, []);
         $saved = is_array($saved) ? $saved : [];
         if (!isset($saved['tables']) && (isset($saved['savedTablesList']) || isset($saved['designState']))) {
             $saved = $this->migrate_legacy_settings($saved);
         }
+        return $saved;
+    }
+
+    /**
+     * Saved settings over the defaults. Every table has the Slate look unless an add-on changes it.
+     */
+    public function get_settings() {
+        $saved = $this->get_saved();
 
         $defaults = $this->get_default_settings();
         $settings = array_merge($defaults, $saved);
-        $settings['design'] = array_merge($defaults['design'], is_array($saved['design'] ?? null) ? $saved['design'] : []);
+        $settings['template'] = 'default';
+        $settings['design'] = $defaults['design'];
         $settings['labels'] = array_merge($defaults['labels'], is_array($saved['labels'] ?? null) ? $saved['labels'] : []);
         $settings['tables'] = array_values(array_map(function ($table) {
             return array_merge($this->get_table_defaults(), is_array($table) ? $table : []);
         }, is_array($settings['tables']) && $settings['tables'] ? $settings['tables'] : $defaults['tables']));
 
-        if (!$this->is_license_active()) {
-            $settings['isActive'] = false;
-        }
-        return $settings;
+
+        /**
+         * Filters the settings the editor and the tables get.
+         *
+         * @param array $settings
+         * @param array $saved    Saved settings
+         */
+        return (array) apply_filters('wisecampaign_product_table_settings', $settings, $saved);
     }
 
     /**
@@ -202,40 +226,37 @@ class WiseProductTable {
         return is_array($value) ? array_values(array_unique(array_filter(array_map('absint', array_filter($value, 'is_scalar'))))) : [];
     }
 
+    /**
+     * Cleans what the editor sends. Saved settings of an add-on that is not running are kept.
+     */
     private function sanitize_settings($input) {
         $input = is_array($input) ? $input : [];
         $defaults = $this->get_default_settings();
+        $saved = $this->get_saved();
+
         $settings = [
-            // Template ids match TEMPLATES in modules/wise-product-table/src/options.js; 'custom' means edited colors
-            'template'  => in_array($input['template'] ?? '', ['default', 'royal-blue', 'lilac-rose', 'mint', 'midnight', 'custom'], true) ? $input['template'] : 'custom',
+            // The look belongs to add-ons (filter wisecampaign_product_table_sanitize): keep what is saved
+            'template'  => is_string($saved['template'] ?? null) ? $saved['template'] : 'default',
+            'design'    => is_array($saved['design'] ?? null) ? $saved['design'] : [],
             'customCss' => isset($input['customCss']) && is_string($input['customCss']) ? wp_strip_all_tags($input['customCss']) : '',
         ];
 
-        $design = [];
-        $in = is_array($input['design'] ?? null) ? $input['design'] : [];
-        foreach ($defaults['design'] as $key => $default) {
-            $value = $in[$key] ?? $default;
-            if (is_bool($default)) {
-                $design[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
-            } elseif (is_int($default)) {
-                $design[$key] = max(10, min(24, (int) $value));
-            } elseif ($key === 'radius') {
-                $design[$key] = in_array($value, ['square', 'rounded', 'pill'], true) ? $value : $default;
-            } elseif ($key === 'density') {
-                $design[$key] = in_array($value, ['compact', 'comfortable', 'spacious'], true) ? $value : $default;
-            } else {
-                $design[$key] = $this->sanitize_color($value, $default);
-            }
-        }
-        $settings['design'] = $design;
-
-        $labels = [];
+        $labels = is_array($saved['labels'] ?? null) ? $saved['labels'] : [];
         $in = is_array($input['labels'] ?? null) ? $input['labels'] : [];
         foreach ($defaults['labels'] as $key => $default) {
             $text = isset($in[$key]) && is_scalar($in[$key]) ? sanitize_text_field((string) $in[$key]) : '';
             $labels[$key] = $text !== '' ? $text : $default;
         }
         $settings['labels'] = $labels;
+
+        $saved_tables = [];
+        foreach ((array) ($saved['tables'] ?? []) as $old) {
+            if (is_array($old) && isset($old['id'])) {
+                $saved_tables[(int) $old['id']] = $old;
+            }
+        }
+        $columns = $this->get_columns();
+        $sources = $this->get_sources();
 
         $tables = [];
         $used_ids = [];
@@ -249,29 +270,49 @@ class WiseProductTable {
                 $id = $used_ids ? max($used_ids) + 1 : 1;
             }
             $used_ids[] = $id;
-            $columns = array_values(array_intersect(array_map('strval', array_filter((array) ($in['columns'] ?? []), 'is_scalar')), $this->get_columns()));
+            $old = $saved_tables[$id] ?? [];
 
-            $tables[] = [
+            // Columns and the source of an add-on that is not running stay as saved
+            $allowed_columns = array_merge($columns, array_map('strval', array_filter((array) ($old['columns'] ?? []), 'is_scalar')));
+            $picked = array_values(array_unique(array_intersect(array_map('strval', array_filter((array) ($in['columns'] ?? []), 'is_scalar')), $allowed_columns)));
+            $source = is_scalar($in['source'] ?? null) ? (string) $in['source'] : '';
+            $source_ok = in_array($source, $sources, true) || ($source !== '' && $source === ($old['source'] ?? null));
+
+            $clean = [
                 'id'          => $id,
+                /* translators: %d: table id */
                 'name'        => sanitize_text_field((string) ($in['name'] ?? '')) ?: sprintf(__('Product Table %d', 'wisecampaign'), $id),
-                'source'      => in_array($in['source'] ?? '', ['all', 'categories', 'tags', 'products'], true) ? $in['source'] : 'all',
+                'source'      => $source_ok ? $source : 'all',
                 'categories'  => $this->sanitize_ids($in['categories'] ?? []),
-                'tags'        => $this->sanitize_ids($in['tags'] ?? []),
-                'products'    => $this->sanitize_ids($in['products'] ?? []),
                 'inStockOnly' => filter_var($in['inStockOnly'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                'columns'     => array_values(array_unique($columns)) ?: $t['columns'],
+                'columns'     => $picked ?: $t['columns'],
                 'showQty'     => filter_var($in['showQty'] ?? true, FILTER_VALIDATE_BOOLEAN),
-                'bulkCart'    => in_array($in['bulkCart'] ?? '', ['above', 'below', 'both', 'none'], true) ? $in['bulkCart'] : 'above',
                 'showSearch'  => filter_var($in['showSearch'] ?? true, FILTER_VALIDATE_BOOLEAN),
-                'showFilters' => filter_var($in['showFilters'] ?? true, FILTER_VALIDATE_BOOLEAN),
                 'sortBy'      => in_array($in['sortBy'] ?? '', ['menu_order', 'name', 'date', 'price-asc', 'price-desc', 'popularity'], true) ? $in['sortBy'] : 'menu_order',
                 'perPage'     => max(5, min(100, (int) ($in['perPage'] ?? 10))),
                 'limit'       => max(1, min(500, (int) ($in['limit'] ?? 100))),
             ];
+
+            /**
+             * Filters a cleaned table. Add-ons sanitize their own options from $input here.
+             *
+             * @param array $clean
+             * @param array $input The table as sent
+             * @param array $old   The table as saved ([] for a new one)
+             */
+            $clean = (array) apply_filters('wisecampaign_product_table_sanitize_table', $clean, $in, $old);
+            // Options of add-ons that are not running stay as saved
+            $tables[] = array_merge($old, $clean);
         }
         $settings['tables'] = $tables ?: $defaults['tables'];
 
-        return $settings;
+        /**
+         * Filters the cleaned settings before they are saved. Add-ons sanitize their settings from $input here.
+         *
+         * @param array $settings
+         * @param array $input    The settings as sent
+         */
+        return (array) apply_filters('wisecampaign_product_table_sanitize', $settings, $input);
     }
 
     /**
@@ -302,7 +343,7 @@ class WiseProductTable {
     }
 
     /**
-     * Settings plus the store's categories, tags and products for the table editor.
+     * Settings plus the store's categories (and what add-ons add) for the table editor.
      */
     public function get_settings_callback() {
         $terms = function ($taxonomy) {
@@ -311,22 +352,21 @@ class WiseProductTable {
                 return ['id' => $t->term_id, 'name' => html_entity_decode($t->name), 'count' => $t->count];
             }, $found);
         };
-        $products = function_exists('wc_get_products') ? array_map(function ($p) {
-            return ['id' => $p->get_id(), 'name' => $p->get_name()];
-        }, wc_get_products(['status' => 'publish', 'limit' => 500, 'orderby' => 'title', 'order' => 'ASC'])) : [];
 
         $response = new \WP_REST_Response([
-            'settings'      => $this->get_settings(),
-            'licenseActive' => $this->is_license_active(),
-            'hasWc'         => function_exists('WC'),
-            'store'         => [
+            'settings' => $this->get_settings(),
+            'hasWc'    => function_exists('WC'),
+            /**
+             * Filters the store data the table editor gets.
+             *
+             * @param array $store
+             */
+            'store'    => (array) apply_filters('wisecampaign_product_table_store', [
                 'categories' => $terms('product_cat'),
-                'tags'       => $terms('product_tag'),
-                'products'   => $products,
-            ],
-            'currency'      => $this->get_currency(),
+            ]),
+            'currency' => $this->get_currency(),
         ], 200);
-        // Some hosts cache REST responses; settings and license status must always be fresh.
+        // Some hosts cache REST responses; settings must always be fresh.
         $response->header('Cache-Control', 'no-store');
         return $response;
     }
@@ -342,9 +382,6 @@ class WiseProductTable {
 
     public function update_status_callback($request) {
         $enable = filter_var($request->get_param('enabled'), FILTER_VALIDATE_BOOLEAN);
-        if ($enable && !$this->is_license_active()) {
-            return new \WP_REST_Response(['message' => 'Cannot activate: an active Pro license is required.'], 403);
-        }
         $saved = get_option($this->option_name, []);
         $saved = is_array($saved) ? $saved : [];
         $saved['isActive'] = $enable;
@@ -367,7 +404,7 @@ class WiseProductTable {
      * =================================================================
      */
 
-    private function term_slugs($ids, $taxonomy) {
+    public function term_slugs($ids, $taxonomy) {
         $slugs = [];
         foreach ($ids as $id) {
             $term = get_term($id, $taxonomy);
@@ -382,18 +419,22 @@ class WiseProductTable {
      * Why a table has no products, in words for the admin note on the storefront.
      */
     private function empty_table_reason($table) {
+        /* translators: %d: table id */
         $name = $table['name'] !== '' ? $table['name'] : sprintf(__('Table %d', 'wisecampaign'), $table['id']);
-        $sources = [
-            'categories' => [$table['categories'], 'product_cat', __('Categories', 'wisecampaign')],
-            'tags'       => [$table['tags'], 'product_tag', __('Tags', 'wisecampaign')],
-        ];
-        if (isset($sources[$table['source']]) && !$this->term_slugs($sources[$table['source']][0], $sources[$table['source']][1])) {
-            /* translators: 1: table name, 2: "Categories" or "Tags" */
-            return sprintf(__('Product table "%1$s" shows no products: its products come from %2$s, but none are picked.', 'wisecampaign'), $name, $sources[$table['source']][2]);
-        }
-        if ($table['source'] === 'products' && !$table['products']) {
+        if ($table['source'] === 'categories' && !$this->term_slugs($table['categories'], 'product_cat')) {
             /* translators: %s: table name */
-            return sprintf(__('Product table "%s" shows no products: its products are chosen one by one, but none are picked.', 'wisecampaign'), $name);
+            return sprintf(__('Product table "%s" shows no products: its products come from Categories, but none are picked.', 'wisecampaign'), $name);
+        }
+        /**
+         * Filters why a table shows no products, for tables whose products come from an add-on's source.
+         *
+         * @param string|null $reason
+         * @param array       $table
+         * @param string      $name   The table's name
+         */
+        $reason = apply_filters('wisecampaign_product_table_empty_reason', null, $table, $name);
+        if (is_string($reason) && $reason !== '') {
+            return $reason;
         }
         if ($table['inStockOnly'] && $this->get_table_products(['inStockOnly' => false] + $table)) {
             /* translators: %s: table name */
@@ -433,16 +474,19 @@ class WiseProductTable {
             if (!$args['category']) {
                 return [];
             }
-        } elseif ($table['source'] === 'tags') {
-            $args['tag'] = $this->term_slugs($table['tags'], 'product_tag');
-            if (!$args['tag']) {
+        } elseif ($table['source'] !== 'all') {
+            /**
+             * Filters the product query of a table whose products come from an add-on's source.
+             * Return null (the default) for no products.
+             *
+             * @param array|null $result
+             * @param array      $args   wc_get_products() arguments so far
+             * @param array      $table
+             */
+            $args = apply_filters('wisecampaign_product_table_source_args', null, $args, $table);
+            if (!is_array($args)) {
                 return [];
             }
-        } elseif ($table['source'] === 'products') {
-            if (!$table['products']) {
-                return [];
-            }
-            $args['include'] = $table['products'];
         }
 
         $products = array_map([$this, 'format_product'], wc_get_products($args));
@@ -483,7 +527,8 @@ class WiseProductTable {
 
         $data = [
             'id'         => $p->get_id(),
-            'name'       => $p->get_name(),
+            // Titles can hold entities (&amp;); React escapes the plain text
+            'name'       => html_entity_decode($p->get_name(), ENT_QUOTES, 'UTF-8'),
             'url'        => $p->get_permalink(),
             'image'      => $image_id ? wp_get_attachment_image_url($image_id, 'woocommerce_thumbnail') : wc_placeholder_img_src('woocommerce_thumbnail'),
             'sku'        => $p->get_sku(),
@@ -492,7 +537,7 @@ class WiseProductTable {
             'price'      => (float) wc_get_price_to_display($p),
             'type'       => $p->get_type(),
             'inStock'    => $p->is_in_stock(),
-            'stockText'  => wp_strip_all_tags(wc_get_stock_html($p)) ?: ($p->is_in_stock() ? __('In stock', 'woocommerce') : __('Out of stock', 'woocommerce')),
+            'stockText'  => wp_strip_all_tags(wc_get_stock_html($p)) ?: ($p->is_in_stock() ? __('In stock', 'wisecampaign') : __('Out of stock', 'wisecampaign')),
             'categories' => array_values(array_map('html_entity_decode', wp_list_pluck(get_the_terms($p->get_id(), 'product_cat') ?: [], 'name'))),
             'tags'       => array_values(array_map('html_entity_decode', wp_list_pluck(get_the_terms($p->get_id(), 'product_tag') ?: [], 'name'))),
             'attributes' => $attributes,
@@ -574,6 +619,7 @@ class WiseProductTable {
         }
         if (!$table) {
             return current_user_can('manage_options')
+                /* translators: %s: the id in the shortcode */
                 ? '<p class="wpt-admin-note">' . esc_html(sprintf(__('No product table with id %s.', 'wisecampaign'), $atts['id'])) . '</p>'
                 : '';
         }
@@ -618,18 +664,23 @@ class WiseProductTable {
      * chosen attributes, so variations set to "Any ..." work too. Replies with the cart fragments.
      */
     public function ajax_add_to_cart() {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- Like WooCommerce's own add_to_cart AJAX there is no nonce, so cached product pages keep working. It only changes the visitor's own cart.
         $product_id = absint($_POST['product_id'] ?? 0);
-        $quantity = wc_stock_amount(wp_unslash($_POST['quantity'] ?? 1)) ?: 1;
+        $quantity = wc_stock_amount(sanitize_text_field(wp_unslash($_POST['quantity'] ?? '1'))) ?: 1;
         $variation_id = absint($_POST['variation_id'] ?? 0);
+        $posted_variation = isset($_POST['variation']) && is_array($_POST['variation']) ? map_deep(wp_unslash($_POST['variation']), 'sanitize_text_field') : [];
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
         $variation = [];
-        foreach ((array) ($_POST['variation'] ?? []) as $key => $value) {
+        foreach ($posted_variation as $key => $value) {
             if (is_string($key) && strpos($key, 'attribute_') === 0 && is_scalar($value)) {
-                $variation[sanitize_title(wp_unslash($key))] = wc_clean(wp_unslash($value));
+                $variation[sanitize_title(wp_unslash($key))] = wc_clean($value);
             }
         }
 
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own add to cart hooks.
         $passed = $product_id && apply_filters('woocommerce_add_to_cart_validation', true, $product_id, $quantity, $variation_id, $variation);
         if ($passed && WC()->cart->add_to_cart($product_id, $quantity, $variation_id, $variation) !== false) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own add to cart hook.
             do_action('woocommerce_ajax_added_to_cart', $product_id);
             \WC_AJAX::get_refreshed_fragments(); // Sends { fragments, cart_hash } and exits
         }
@@ -648,7 +699,11 @@ class WiseProductTable {
      * Product table styles, used by the storefront and the admin preview.
      */
     private function enqueue_styles() {
-        wp_enqueue_style('wise-product-table', WISECAMPAIGN_DIR_URL . 'includes/css/product-table.css', [], WISECAMPAIGN_VERSION);
+        wp_enqueue_style('wise-product-table', WISECAMPAIGN_DIR_URL . 'assets/css/product-table.css', [], WISECAMPAIGN_VERSION);
+        /**
+         * Fires after the table styles (handle wise-product-table) are enqueued, on the storefront and the editor.
+         */
+        do_action('wisecampaign_product_table_styles');
         $css = $this->get_settings()['customCss'];
         if ($css !== '') {
             wp_add_inline_style('wise-product-table', $css);
@@ -678,7 +733,7 @@ class WiseProductTable {
         }
 
         $this->enqueue_styles();
-        wp_enqueue_script('wise-product-table-frontend', WISECAMPAIGN_DIR_URL . 'modules/wise-product-table/dist/' . $manifest['src/storefront.jsx']['file'], ['jquery'], null, true);
+        wp_enqueue_script('wise-product-table-frontend', WISECAMPAIGN_DIR_URL . 'modules/wise-product-table/dist/' . $manifest['src/storefront.jsx']['file'], array_merge(['jquery'], \WISECAMPAIGN\Classes\Modular\ModuleManager::react_deps()), WISECAMPAIGN_VERSION, true);
         wp_localize_script('wise-product-table-frontend', 'wiseProductTable', [
             'addToCartUrl' => class_exists('WC_AJAX') ? \WC_AJAX::get_endpoint('wise_product_table_add') : '',
             'cartUrl'      => function_exists('wc_get_cart_url') ? wc_get_cart_url() : '',
@@ -686,10 +741,16 @@ class WiseProductTable {
         ]);
         add_filter('script_loader_tag', function ($tag, $handle, $src) {
             if ($handle === 'wise-product-table-frontend') {
-                return '<script type="module" src="' . esc_url($src) . '"></script>';
+                return \WISECAMPAIGN\Classes\Modular\ModuleManager::module_script_tag($tag);
             }
             return $tag;
         }, 10, 3);
+
+        /**
+         * Fires after the storefront script (handle wise-product-table-frontend, a module) is enqueued.
+         * Add-on scripts that depend on it load after it and can render inside the tables.
+         */
+        do_action('wisecampaign_product_table_frontend_assets');
 
         return $done = true;
     }

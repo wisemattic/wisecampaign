@@ -47,7 +47,7 @@ export function NotificationPopup({ look, item, isMobile }) {
                 </div>
                 <div className="notification-footer">
                     <p className="timestamp">{item.time}</p>
-                    {!look.hideBranding && (
+                    {look.showCredit && (
                         <p className="brand-credit">
                             <span style={{ textDecoration: 'none', color: 'inherit' }}>by <b>wiseCampaign</b></span>
                         </p>

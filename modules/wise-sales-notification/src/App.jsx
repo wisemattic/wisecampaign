@@ -5,9 +5,7 @@ import {
     CheckCircle2,
     ChevronLeft,
     ChevronRight,
-    Crown,
     ExternalLink,
-    Image as ImageIconLucide,
     Loader2,
     MessageSquarePlus,
     Monitor,
@@ -24,28 +22,25 @@ import {
     X,
 } from 'lucide-react';
 import Preview from './components/Preview.jsx';
-import { CornerSketch, ImageGallery, TemplateSketch } from './components/Pickers.jsx';
+import { CornerSketch, TemplateSketch } from './components/Pickers.jsx';
+import * as ui from './components/ui.jsx';
 import {
     CheckList,
     ColorRow,
     ConfirmModal,
-    FieldLabel,
     Hint,
     Notice,
     NumberRow,
     OptionCard,
-    PRICING_URL,
-    ProModal,
-    ProPill,
     SectionTitle,
     SliderRow,
-    TextArea,
     Toast,
     ToggleRow,
 } from './components/ui.jsx';
-import { FONTS, POSITIONS, PRODUCT_MODES, PRO_TEMPLATES, SOURCES, TEMPLATES, TEMPLATE_OVERRIDES, TEMPLATE_PRESETS } from './options.js';
-import { buildPreviewItems, effectiveProductsMode, effectiveSource } from './preview.js';
+import { FONTS, POSITIONS, SOURCES, TEMPLATES, TEMPLATE_OVERRIDES, TEMPLATE_PRESETS } from './options.js';
+import { buildPreviewItems, effectiveSource } from './preview.js';
 import PerformanceCard from '../../shared/PerformanceCard.jsx';
+import { useExtension } from '../../shared/extensions.js';
 
 const FEATURE_REQUEST_URL = 'https://wisecampaign.canny.io/feature-requests';
 
@@ -65,20 +60,23 @@ export default function App() {
     const [data, setData] = useState(null);
     const [settings, setSettings] = useState(null);
     const [saved, setSaved] = useState('');
-    const [customImages, setCustomImages] = useState([]);
     const [status, setStatus] = useState('loading'); // loading | ready | error
     const [isSaving, setIsSaving] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
     const [toast, setToast] = useState(null);
     const [device, setDevice] = useState('desktop');
     const [activeTab, setActiveTab] = useState('design');
-    const [proModalReason, setProModalReason] = useState(null);
     const [confirmReset, setConfirmReset] = useState(false);
     const [previewIndex, setPreviewIndex] = useState(0);
     const [playing, setPlaying] = useState(false);
     const [popupVisible, setPopupVisible] = useState(true);
 
     const closeToast = useCallback(() => setToast(null), []);
+    // Templates and sources wiseCampaign Pro adds (modules/shared/extensions.js)
+    const extension = useExtension('wise-sales-notification');
+    const extTemplates = extension.templates || {};
+    const extSources = extension.sources || {};
+    const hasTemplate = (id) => !TEMPLATES.find((t) => t.id === id)?.pro || !!extTemplates[id];
     const isPro = !!data?.isPro;
     const hasWc = !!data?.hasWc;
     const isEnabled = settings?.enabled === '1';
@@ -90,7 +88,6 @@ export default function App() {
         setData(payload);
         setSettings(payload.settings);
         setSaved(snapshot(payload.settings));
-        setCustomImages(payload.customImages || []);
     };
 
     const loadSettings = useCallback(async () => {
@@ -124,20 +121,20 @@ export default function App() {
         return () => window.removeEventListener('beforeunload', warn);
     }, [isDirty]);
 
-    // What the storefront will really use: PRO-only choices fall back for free users.
+    // What the storefront will really use: a template whose add-on is missing falls back to the first one.
     const look = useMemo(() => {
         if (!settings) return null;
         return {
             ...settings,
-            template: !isPro && PRO_TEMPLATES.includes(settings.template) ? 'template_1' : settings.template,
-            hideBranding: isPro && settings.hide_branding === '1',
+            template: hasTemplate(settings.template) ? settings.template : 'template_1',
+            showCredit: settings.show_credit === '1',
         };
-    }, [settings, isPro]);
+    }, [settings, extTemplates]);
 
     const preview = useMemo(() => {
         if (!settings || !data) return { items: [], reason: '' };
-        return buildPreviewItems(settings, { ...data, customImages });
-    }, [settings, data, customImages]);
+        return buildPreviewItems(settings, data, extSources);
+    }, [settings, data, extSources]);
 
     const itemCount = preview.items.length;
     const currentIndex = itemCount ? previewIndex % itemCount : 0;
@@ -166,15 +163,6 @@ export default function App() {
     }, [playing, itemCount, settings?.display_time, settings?.delay_time]);
 
     const update = (key, value) => setSettings((prev) => ({ ...prev, [key]: value }));
-
-    // Opens the upgrade dialog and returns true when the option needs PRO.
-    const requirePro = (needsPro, reason) => {
-        if (needsPro && !isPro) {
-            setProModalReason(reason);
-            return true;
-        }
-        return false;
-    };
 
     const handleSave = async () => {
         setIsSaving(true);
@@ -238,13 +226,7 @@ export default function App() {
     };
 
     const selectTemplate = (tpl) => {
-        if (requirePro(tpl.pro, 'Premium popup templates require a wiseCampaign Pro license.')) return;
-        setSettings((prev) => ({ ...prev, template: tpl.id, ...TEMPLATE_PRESETS[tpl.id] }));
-    };
-
-    const updateImages = (images) => {
-        setCustomImages(images);
-        update('virtual_custom_images', images.map((img) => img.id));
+        setSettings((prev) => ({ ...prev, template: tpl.id, ...(TEMPLATE_PRESETS[tpl.id] || extTemplates[tpl.id]?.preset) }));
     };
 
     if (status !== 'ready') {
@@ -268,14 +250,13 @@ export default function App() {
         );
     }
 
-    const source = effectiveSource(settings, hasWc);
-    const productsMode = effectiveProductsMode(settings, hasWc);
-    const overridden = TEMPLATE_OVERRIDES[look.template] || [];
+    const source = effectiveSource(settings, hasWc, extSources);
+    const SourcePanel = extSources[source]?.Panel;
+    const overridden = TEMPLATE_OVERRIDES[look.template] || extTemplates[look.template]?.overrides || [];
     const templateLabel = TEMPLATES.find((t) => t.id === look.template)?.label;
 
     return (
         <div className="flex flex-col h-[calc(100vh-32px)] bg-[#F8FAFC] text-[#1E293B] font-sans overflow-hidden">
-            {proModalReason && <ProModal reason={proModalReason} onClose={() => setProModalReason(null)} />}
             {confirmReset && (
                 <ConfirmModal
                     title="Reset All Settings?"
@@ -330,17 +311,6 @@ export default function App() {
                 </div>
 
                 <div className="flex items-center gap-4">
-                    {!isPro && (
-                        <a
-                            href={PRICING_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold no-underline shadow-sm"
-                            style={{ backgroundColor: '#FEF3C7', color: '#B45309' }}
-                        >
-                            <Crown size={14} /> Upgrade to PRO
-                        </a>
-                    )}
                     {isDirty && (
                         <span className="flex items-center gap-1.5 text-xs font-bold text-amber-600">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -423,8 +393,7 @@ export default function App() {
                                     <section className="space-y-2">
                                         <SectionTitle>Popup Template</SectionTitle>
                                         <div className="grid grid-cols-2 gap-2">
-                                            {TEMPLATES.map((tpl) => {
-                                                const locked = tpl.pro && !isPro;
+                                            {TEMPLATES.filter((tpl) => hasTemplate(tpl.id)).map((tpl) => {
                                                 const selected = look.template === tpl.id;
                                                 return (
                                                     <button
@@ -433,15 +402,14 @@ export default function App() {
                                                         aria-pressed={selected}
                                                         onClick={() => selectTemplate(tpl)}
                                                         className={`p-2 rounded-lg border border-solid transition-all text-left ${
-                                                            selected ? 'border-blue-600 bg-blue-50/50 shadow-sm' : `border-slate-200 bg-white ${locked ? 'hover:border-amber-300' : 'hover:border-slate-300'}`
+                                                            selected ? 'border-blue-600 bg-blue-50/50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'
                                                         }`}
                                                     >
-                                                        <div className={`h-16 rounded-md bg-slate-100 flex items-center justify-center overflow-hidden px-2 ${locked ? 'opacity-70' : ''}`}>
+                                                        <div className="h-16 rounded-md bg-slate-100 flex items-center justify-center overflow-hidden px-2">
                                                             <TemplateSketch id={tpl.id} />
                                                         </div>
                                                         <div className="flex items-center justify-between mt-1.5 gap-1">
                                                             <span className={`text-xs font-bold truncate ${selected ? 'text-blue-600' : 'text-slate-600'}`}>{tpl.label}</span>
-                                                            {locked && <ProPill small />}
                                                         </div>
                                                         <div className="text-[10px] font-medium text-slate-400 truncate">{tpl.desc}</div>
                                                     </button>
@@ -497,15 +465,10 @@ export default function App() {
                                     <section className="space-y-2">
                                         <SectionTitle>Branding</SectionTitle>
                                         <ToggleRow
-                                            title='Hide "by wiseCampaign"'
-                                            desc="Remove the credit link from every popup"
-                                            on={isPro && settings.hide_branding === '1'}
-                                            pro
-                                            locked={!isPro}
-                                            onClick={() => {
-                                                if (requirePro(true, 'Removing the "by wiseCampaign" credit requires a wiseCampaign Pro license.')) return;
-                                                update('hide_branding', settings.hide_branding === '1' ? '0' : '1');
-                                            }}
+                                            title='Show "by wiseCampaign"'
+                                            desc="Add a small credit link to wiseCampaign in every popup. Off by default."
+                                            on={settings.show_credit === '1'}
+                                            onClick={() => update('show_credit', settings.show_credit === '1' ? '0' : '1')}
                                         />
                                     </section>
                                 </div>
@@ -516,32 +479,32 @@ export default function App() {
                                     <section className="space-y-2">
                                         <SectionTitle>Order Source</SectionTitle>
                                         <div className="space-y-1.5">
-                                            {SOURCES.map((src) => {
+                                            {SOURCES.filter((src) => !src.pro || extSources[src.id]).map((src) => {
                                                 const needsWc = src.wc && !hasWc;
-                                                const locked = src.pro && !isPro;
                                                 return (
                                                     <OptionCard
                                                         key={src.id}
                                                         selected={source === src.id}
-                                                        locked={locked}
                                                         disabled={needsWc}
                                                         className="w-full"
-                                                        onClick={() => {
-                                                            if (requirePro(src.pro, 'Simulated orders require a wiseCampaign Pro license.')) return;
-                                                            update('source', src.id);
-                                                        }}
+                                                        onClick={() => update('source', src.id)}
                                                     >
                                                         <div className="min-w-0">
                                                             <div className="text-xs">{src.label}</div>
                                                             <div className={`text-[10px] font-medium ${source === src.id ? 'text-blue-500' : 'text-slate-400'}`}>{src.desc}</div>
                                                         </div>
                                                         {needsWc && <span className="text-[8px] font-black uppercase tracking-wider text-slate-400 shrink-0">Needs WooCommerce</span>}
-                                                        {!needsWc && locked && <ProPill small />}
                                                     </OptionCard>
                                                 );
                                             })}
                                         </div>
-                                        {!hasWc && <Hint>WooCommerce isn't active, so notifications are built from simulated orders.</Hint>}
+                                        {!hasWc && (
+                                            <Hint>
+                                                {SourcePanel
+                                                    ? "WooCommerce isn't active, so notifications are built from simulated orders."
+                                                    : "WooCommerce isn't active. Recent and Selected Orders need it."}
+                                            </Hint>
+                                        )}
                                     </section>
 
                                     {source === 'selected_orders' && (
@@ -558,99 +521,8 @@ export default function App() {
                                         </section>
                                     )}
 
-                                    {source === 'virtual_orders' && (
-                                        <>
-                                            <section className="space-y-2 wsn-fade-in">
-                                                <SectionTitle>Buyers</SectionTitle>
-                                                <FieldLabel htmlFor="wsn-names">Buyer Names</FieldLabel>
-                                                <TextArea id="wsn-names" value={settings.virtual_names} onChange={(v) => update('virtual_names', v)} placeholder="Sarah M., Alex K., David R." />
-                                                <Hint>Separate names with commas or new lines.</Hint>
-                                                <div className="pt-2" />
-                                                <FieldLabel htmlFor="wsn-locations">Locations</FieldLabel>
-                                                <TextArea id="wsn-locations" rows={4} value={settings.virtual_locations} onChange={(v) => update('virtual_locations', v)} placeholder={'New York, USA\nLondon, UK'} />
-                                                <Hint>One city and country per line.</Hint>
-                                            </section>
-
-                                            <section className="space-y-2 wsn-fade-in">
-                                                <SectionTitle>Products to Promote</SectionTitle>
-                                                <div className="grid grid-cols-3 gap-1.5">
-                                                    {PRODUCT_MODES.map((mode) => (
-                                                        <OptionCard
-                                                            key={mode.id}
-                                                            selected={productsMode === mode.id}
-                                                            disabled={mode.wc && !hasWc}
-                                                            className="!flex-col !items-start gap-0.5"
-                                                            onClick={() => update('virtual_products_mode', mode.id)}
-                                                        >
-                                                            <span className="text-[11px]">{mode.label}</span>
-                                                            <span className={`text-[9px] font-medium leading-tight ${productsMode === mode.id ? 'text-blue-500' : 'text-slate-400'}`}>{mode.desc}</span>
-                                                        </OptionCard>
-                                                    ))}
-                                                </div>
-                                                {productsMode === 'selected_products' && (
-                                                    <CheckList
-                                                        items={data.products.map((p) => ({ id: p.id, label: p.name, meta: p.price }))}
-                                                        selected={settings.virtual_selected_products}
-                                                        onChange={(ids) => update('virtual_selected_products', ids)}
-                                                        emptyText="No WooCommerce products found."
-                                                        searchPlaceholder="Search products…"
-                                                    />
-                                                )}
-                                                {productsMode === 'custom_products' && (
-                                                    <>
-                                                        <TextArea
-                                                            rows={4}
-                                                            value={settings.virtual_custom_products}
-                                                            onChange={(v) => update('virtual_custom_products', v)}
-                                                            placeholder={'Pro Plan | https://example.com/pricing\nOnline Course\nConsultation Call | https://example.com/book'}
-                                                        />
-                                                        <Hint>One product per line. Add " | " and a link to make the popup clickable.</Hint>
-                                                    </>
-                                                )}
-                                            </section>
-
-                                            <section className="space-y-2 wsn-fade-in">
-                                                <SectionTitle>Notification Image</SectionTitle>
-                                                <div className="grid grid-cols-2 gap-1.5">
-                                                    <OptionCard
-                                                        selected={settings.virtual_image_type === 'product'}
-                                                        onClick={() => update('virtual_image_type', 'product')}
-                                                        className="!flex-col !items-start gap-1.5"
-                                                    >
-                                                        <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center">
-                                                            <ImageIconLucide size={16} />
-                                                        </span>
-                                                        <span className="text-[11px]">Product Photo</span>
-                                                        <span className={`text-[9px] font-medium leading-tight ${settings.virtual_image_type === 'product' ? 'text-blue-500' : 'text-slate-400'}`}>Product images, or your own photos and logos</span>
-                                                    </OptionCard>
-                                                    <OptionCard
-                                                        selected={settings.virtual_image_type === 'buyer'}
-                                                        onClick={() => update('virtual_image_type', 'buyer')}
-                                                        className="!flex-col !items-start gap-1.5"
-                                                    >
-                                                        <span className="flex -space-x-2">
-                                                            {data.avatars.slice(0, 3).map((src) => (
-                                                                <img key={src} src={src} alt="" className="w-8 h-8 rounded-full border-2 border-solid border-white bg-slate-100" />
-                                                            ))}
-                                                        </span>
-                                                        <span className="text-[11px]">Buyer Avatar</span>
-                                                        <span className={`text-[9px] font-medium leading-tight ${settings.virtual_image_type === 'buyer' ? 'text-blue-500' : 'text-slate-400'}`}>Friendly cartoon avatar for each buyer</span>
-                                                    </OptionCard>
-                                                </div>
-                                                {settings.virtual_image_type === 'product' && (
-                                                    <div className="space-y-2 pt-1 wsn-fade-in">
-                                                        <FieldLabel>Your Photos & Logos (optional)</FieldLabel>
-                                                        <ImageGallery images={customImages} onChange={updateImages} />
-                                                        <Hint>
-                                                            {hasWc
-                                                                ? "Drag to reorder. Leave empty to use each product's WooCommerce image."
-                                                                : 'Drag to reorder. Leave empty to show buyer avatars.'}
-                                                        </Hint>
-                                                    </div>
-                                                )}
-                                            </section>
-                                        </>
-                                    )}
+                                    {/* wiseCampaign Pro's options for its own source (simulated orders) */}
+                                    {SourcePanel && <SourcePanel settings={settings} update={update} data={data} ui={ui} />}
                                 </div>
                             )}
 
@@ -717,7 +589,7 @@ export default function App() {
                                         />
                                         <ToggleRow
                                             title="Random order"
-                                            desc="Shuffle the popups on every page load"
+                                            desc={extSources[source]?.randomDesc || 'Shuffle the popups on every page load'}
                                             icon={<Shuffle size={14} />}
                                             on={settings.random_show === '1'}
                                             onClick={() => update('random_show', settings.random_show === '1' ? '0' : '1')}
@@ -810,7 +682,7 @@ export default function App() {
                         </div>
                         <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
                             <Users size={13} />
-                            {source === 'virtual_orders' ? 'Simulated orders' : source === 'selected_orders' ? 'Selected orders' : 'Recent orders'}
+                            {SOURCES.find((s) => s.id === source)?.label || 'Recent Orders'}
                         </span>
                     </div>
 

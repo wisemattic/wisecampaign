@@ -16,81 +16,24 @@ function wisecampaign_dc_is_pro_active()
 }
 
 /**
- * Returns inline SVG for supported button icons.
- */
-function wisecampaign_dc_get_icon_svg($icon_key)
-{
-    switch ($icon_key) {
-        case 'bolt':
-            return '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>';
-        case 'bag':
-            return '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M18 6h-2c0-2.21-1.79-4-4-4S8 3.79 8 6H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6-2c1.1 0 2 .9 2 2h-4c0-1.1.9-2 2-2zm6 16H6V8h2v2c0 .55.45 1 1 1s1-.45 1-1V8h4v2c0 .55.45 1 1 1s1-.45 1-1V8h2v12z"/></svg>';
-        case 'lock':
-            return '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>';
-        case 'cart':
-            return '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/></svg>';
-        case 'arrow':
-            return '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M5 13h11.86l-5.43 5.43 1.42 1.42L21.14 12l-8.29-7.85-1.42 1.42 5.43 5.43H5v2z"/></svg>';
-        default:
-            return '';
-    }
-}
-
-/**
- * Button style templates. Every template except "classic" is PRO.
- * Templates only change the button shape and effects; colors come from the color settings.
- */
-function wisecampaign_dc_get_button_templates()
-{
-    return ['classic', 'pill', 'outline', 'gradient', 'raised', 'glow', 'soft', 'block'];
-}
-
-/**
- * Attention animations (PRO). They loop to draw the eye to the button.
- */
-function wisecampaign_dc_get_button_animations()
-{
-    return ['none', 'pulse', 'shimmer', 'shake', 'bounce', 'heartbeat', 'wobble', 'radiate', 'tada'];
-}
-
-/**
- * Hover effects (PRO). They play while the shopper points at the button.
- */
-function wisecampaign_dc_get_hover_effects()
-{
-    return ['none', 'lift', 'grow', 'shine', 'glow', 'icon_pop'];
-}
-
-function wisecampaign_dc_get_button_icons()
-{
-    return ['none', 'bolt', 'bag', 'lock', 'cart', 'arrow'];
-}
-
-function wisecampaign_dc_get_button_positions()
-{
-    return ['after_add_to_cart', 'before_add_to_cart', 'side_by_side', 'below_add_to_cart', 'replace_add_to_cart'];
-}
-
-/**
  * Default values for every Direct Checkout setting.
  */
 function wisecampaign_dc_get_defaults()
 {
-    return [
+    /**
+     * Filters the default settings. Add-ons (wiseCampaign Pro) add defaults for their own settings.
+     *
+     * @param array $defaults Default settings.
+     */
+    return apply_filters('wisecampaign_dc_defaults', [
         'dc_enabled'             => '0',
         'dc_button_text'         => 'Buy Now',
         'dc_button_color'        => '#007cba',
         'dc_button_text_color'   => '#ffffff',
-        'dc_button_template'     => 'classic',
-        'dc_button_icon'         => 'none',
-        'dc_icon_position'       => 'left',
-        'dc_button_animation'    => 'none',
-        'dc_button_hover'        => 'none',
-        'dc_button_position'     => 'after_add_to_cart',
         'dc_redirect_to'         => 'checkout',
         'dc_redirect_custom_url' => '',
         'dc_display_on'          => [],
-    ];
+    ]);
 }
 
 function wisecampaign_get_dc_option($key, $default = '')
@@ -100,43 +43,16 @@ function wisecampaign_get_dc_option($key, $default = '')
 }
 
 /**
- * Returns a PRO setting, falling back to its default for free users or unknown values.
- */
-function wisecampaign_dc_get_pro_option($key, $allowed)
-{
-    $default = wisecampaign_dc_get_defaults()[$key];
-    if (!wisecampaign_dc_is_pro_active()) {
-        return $default;
-    }
-    $value = wisecampaign_get_dc_option($key, $default);
-    return in_array($value, $allowed, true) ? $value : $default;
-}
-
-function wisecampaign_dc_get_active_template()
-{
-    return wisecampaign_dc_get_pro_option('dc_button_template', wisecampaign_dc_get_button_templates());
-}
-
-/**
- * Sanitizes a full settings payload. PRO-only values are reset to their defaults for free users.
+ * Sanitizes a full settings payload. Add-ons sanitize their own settings (wisecampaign_dc_sanitize).
  */
 function wisecampaign_dc_sanitize_settings($input)
 {
     $input = is_array($input) ? $input : [];
     $defaults = wisecampaign_dc_get_defaults();
-    $is_pro = wisecampaign_dc_is_pro_active();
 
     // Reads a scalar field as a string; anything else (arrays, objects) counts as missing.
     $str = function ($key) use ($input) {
         return isset($input[$key]) && is_scalar($input[$key]) ? (string) $input[$key] : '';
-    };
-
-    $enum = function ($key, $allowed, $pro_only = true) use ($str, $defaults, $is_pro) {
-        $value = $str($key);
-        if (($pro_only && !$is_pro) || !in_array($value, $allowed, true)) {
-            return $defaults[$key];
-        }
-        return $value;
     };
 
     $text = sanitize_text_field($str('dc_button_text'));
@@ -149,21 +65,23 @@ function wisecampaign_dc_sanitize_settings($input)
 
     $display_on = isset($input['dc_display_on']) && is_array($input['dc_display_on']) ? $input['dc_display_on'] : [];
 
-    return [
+    $settings = [
         'dc_enabled'             => filter_var($input['dc_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN) ? '1' : '0',
         'dc_button_text'         => $text !== '' ? $text : $defaults['dc_button_text'],
         'dc_button_color'        => sanitize_hex_color($str('dc_button_color')) ?: $defaults['dc_button_color'],
         'dc_button_text_color'   => sanitize_hex_color($str('dc_button_text_color')) ?: $defaults['dc_button_text_color'],
-        'dc_button_template'     => $enum('dc_button_template', wisecampaign_dc_get_button_templates()),
-        'dc_button_icon'         => $enum('dc_button_icon', wisecampaign_dc_get_button_icons()),
-        'dc_icon_position'       => $enum('dc_icon_position', ['left', 'right'], false),
-        'dc_button_animation'    => $enum('dc_button_animation', wisecampaign_dc_get_button_animations()),
-        'dc_button_hover'        => $enum('dc_button_hover', wisecampaign_dc_get_hover_effects()),
-        'dc_button_position'     => $enum('dc_button_position', wisecampaign_dc_get_button_positions()),
         'dc_redirect_to'         => $redirect_to,
         'dc_redirect_custom_url' => esc_url_raw($str('dc_redirect_custom_url')),
         'dc_display_on'          => array_values(array_intersect(['single_product', 'shop_page'], array_map('sanitize_key', array_filter($display_on, 'is_string')))),
     ];
+
+    /**
+     * Filters the sanitized settings. Add-ons sanitize and add their own settings from $input.
+     *
+     * @param array $settings Sanitized settings.
+     * @param array $input    The raw payload from the admin app.
+     */
+    return apply_filters('wisecampaign_dc_sanitize', $settings, $input);
 }
 
 /**
@@ -210,17 +128,19 @@ function wisecampaign_dc_rest_get_settings()
         ];
     }, get_pages(['sort_column' => 'post_title']));
 
-    $icons = [];
-    foreach (wisecampaign_dc_get_button_icons() as $icon) {
-        $icons[$icon] = wisecampaign_dc_get_icon_svg($icon);
-    }
-
-    $response = rest_ensure_response([
+    /**
+     * Filters what the admin app gets. Add-ons add the data their own options need.
+     *
+     * @param array $data     Admin app data.
+     * @param array $settings Saved settings merged over the defaults.
+     */
+    $data = apply_filters('wisecampaign_dc_admin_data', [
         'settings' => $settings,
         'pages'    => $pages,
-        'icons'    => $icons,
         'isPro'    => wisecampaign_dc_is_pro_active(),
-    ]);
+    ], $settings);
+
+    $response = rest_ensure_response($data);
     // Some hosts cache REST responses; settings and license status must always be fresh.
     $response->header('Cache-Control', 'no-store');
     return $response;
@@ -229,6 +149,11 @@ function wisecampaign_dc_rest_get_settings()
 function wisecampaign_dc_rest_save_settings(WP_REST_Request $request)
 {
     $settings = wisecampaign_dc_sanitize_settings($request->get_json_params());
+    // Keep what an add-on saved while it is switched off (its settings come back with it)
+    $current = get_option('wisecampaign_dc_settings', []);
+    if (is_array($current)) {
+        $settings += $current;
+    }
     update_option('wisecampaign_dc_settings', $settings);
 
     return rest_ensure_response([
@@ -249,6 +174,8 @@ function wisecampaign_direct_checkout_admin_scripts($hook)
         [],
         '1.7.0'
     );
+    /** Fires after the live preview's storefront styles are enqueued on the admin page (see wisecampaign_dc_enqueued). */
+    do_action('wisecampaign_dc_admin_enqueued');
 }
 add_action('admin_enqueue_scripts', 'wisecampaign_direct_checkout_admin_scripts');
 
@@ -283,6 +210,14 @@ function wisecampaign_dc_enqueue_frontend_assets()
         }
     ";
     wp_add_inline_style('wisecampaign-dc-styles', $custom_css);
+
+    /**
+     * Fires after the Buy Now button styles are enqueued on a storefront page. Add-ons enqueue the
+     * styles for their own button options here.
+     *
+     * @param array $settings Saved settings.
+     */
+    do_action('wisecampaign_dc_enqueued', $settings);
 }
 add_action('wp_enqueue_scripts', 'wisecampaign_dc_enqueue_frontend_assets');
 
@@ -293,15 +228,17 @@ function wisecampaign_dc_initialize_frontend_button()
         return;
     }
     $display_locations = wisecampaign_get_dc_option('dc_display_on', []);
-    $position = wisecampaign_dc_get_pro_option('dc_button_position', wisecampaign_dc_get_button_positions());
 
     if (in_array('single_product', (array) $display_locations)) {
-        if ($position === 'before_add_to_cart') {
-            add_action('woocommerce_before_add_to_cart_button', 'wisecampaign_dc_render_buy_now_button');
-        } else {
-            // Default, side_by_side, below_add_to_cart, replace_add_to_cart
-            add_action('woocommerce_after_add_to_cart_button', 'wisecampaign_dc_render_buy_now_button');
-        }
+        /**
+         * Filters the WooCommerce hook that prints Buy Now on product pages. Add-ons with other
+         * placements return woocommerce_before_add_to_cart_button for "before Add to Cart".
+         *
+         * @param string $hook     Action hook name.
+         * @param array  $settings Saved settings.
+         */
+        $hook = apply_filters('wisecampaign_dc_single_product_hook', 'woocommerce_after_add_to_cart_button', $settings);
+        add_action($hook, 'wisecampaign_dc_render_buy_now_button');
     }
     if (in_array('shop_page', (array) $display_locations)) {
         add_action('woocommerce_after_shop_loop_item', 'wisecampaign_dc_render_buy_now_button', 15);
@@ -359,57 +296,34 @@ function wisecampaign_dc_render_buy_now_button()
         $extra_classes[] = 'wisecampaign-buy-now-loop';
     }
 
-    // PRO Template
-    $template = wisecampaign_dc_get_active_template();
-    if ($template !== 'classic') {
-        $extra_classes[] = 'wc-tpl-' . $template;
-    }
+    $settings = (array) get_option('wisecampaign_dc_settings', []);
 
-    // PRO Animation
-    $animation = wisecampaign_dc_get_pro_option('dc_button_animation', wisecampaign_dc_get_button_animations());
-    if ($animation !== 'none') {
-        $extra_classes[] = 'wc-anim-' . $animation;
-    }
+    /**
+     * Filters the Buy Now button's extra CSS classes. Add-ons add their template, animation, hover
+     * and placement classes.
+     *
+     * @param string[]    $extra_classes CSS classes.
+     * @param array       $settings      Saved settings.
+     * @param \WC_Product $product       The product.
+     */
+    $extra_classes = (array) apply_filters('wisecampaign_dc_button_classes', $extra_classes, $settings, $product);
 
-    // PRO Hover Effect
-    $hover = wisecampaign_dc_get_pro_option('dc_button_hover', wisecampaign_dc_get_hover_effects());
-    if ($hover !== 'none') {
-        $extra_classes[] = 'wc-hover-' . str_replace('_', '-', $hover);
-    }
+    /**
+     * Filters the Buy Now button's inner HTML (the escaped button text). Add-ons add an icon.
+     *
+     * @param string      $button_content Inner HTML.
+     * @param array       $settings       Saved settings.
+     * @param \WC_Product $product        The product.
+     */
+    $button_content = (string) apply_filters('wisecampaign_dc_button_content', esc_html($button_text), $settings, $product);
 
-    // PRO Position
-    $position = wisecampaign_dc_get_pro_option('dc_button_position', wisecampaign_dc_get_button_positions());
-    if ($position === 'side_by_side') {
-        $extra_classes[] = 'wc-pos-side-by-side';
-    } elseif ($position === 'below_add_to_cart') {
-        $extra_classes[] = 'wc-pos-below';
-    } elseif ($position === 'before_add_to_cart') {
-        $extra_classes[] = 'wc-pos-before';
-    } elseif ($position === 'replace_add_to_cart') {
-        $extra_classes[] = 'wc-pos-replace';
-    }
+    $class_attr = !empty($extra_classes) ? ' ' . implode(' ', $extra_classes) : '';
+    // Text plus an add-on's inline SVG icon
+    $allowed_html = [
+        'span' => ['class' => true],
+        'svg'  => ['viewbox' => true, 'width' => true, 'height' => true, 'fill' => true, 'xmlns' => true, 'aria-hidden' => true, 'focusable' => true],
+        'path' => ['d' => true, 'fill' => true],
+    ];
 
-    // PRO Icon
-    $icon = wisecampaign_dc_get_pro_option('dc_button_icon', wisecampaign_dc_get_button_icons());
-    $icon_pos = wisecampaign_dc_is_pro_active() ? wisecampaign_get_dc_option('dc_icon_position', 'left') : 'left';
-    $icon_html = '';
-    if ($icon !== 'none') {
-        $icon_svg = wisecampaign_dc_get_icon_svg($icon);
-        if ($icon_svg) {
-            $icon_html = '<span class="wisecampaign-dc-icon">' . $icon_svg . '</span>';
-        }
-    }
-
-    $button_content = esc_html($button_text);
-    if (!empty($icon_html)) {
-        if ($icon_pos === 'right') {
-            $button_content = $button_content . ' ' . $icon_html;
-        } else {
-            $button_content = $icon_html . ' ' . $button_content;
-        }
-    }
-
-    $class_attr = !empty($extra_classes) ? ' ' . implode(' ', array_map('esc_attr', $extra_classes)) : '';
-
-    echo '<a href="' . esc_url($buy_now_url) . '" rel="nofollow" class="button alt wisecampaign-buy-now-button' . $class_attr . '">' . $button_content . '</a>';
+    echo '<a href="' . esc_url($buy_now_url) . '" rel="nofollow" class="' . esc_attr('button alt wisecampaign-buy-now-button' . $class_attr) . '">' . wp_kses($button_content, $allowed_html) . '</a>';
 }
