@@ -6,7 +6,7 @@ use WISECAMPAIGN\Classes\SalesNotification;
  * Plugin Name:       wiseCampaign – Side Cart, Countdown Timer, Exit Intent Popup & Loyalty Points for WooCommerce
  * Plugin URI:        https://wisemattic.com/wisecampaign
  * Description:       Increase WooCommerce average order value with a side cart and free shipping bar, countdown timer bar, exit intent popup, loyalty points, sales popups, stock scarcity bar and automatic discounts.
- * Version:           2.4.0
+ * Version:           2.5.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * WC requires at least: 4.0
@@ -24,7 +24,7 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('WISECAMPAIGN_VERSION')) {
-    define('WISECAMPAIGN_VERSION', '2.4.0');
+    define('WISECAMPAIGN_VERSION', '2.5.0');
 }
 
 
@@ -127,6 +127,77 @@ add_action('admin_notices', function () {
 // Autoload required classes using Composer
 require_once plugin_dir_path(__FILE__) . 'vendor/autoload.php';
 
+if (!function_exists('wisecampaign_is_pro_active')) {
+    /**
+     * Whether wiseCampaign Pro is active, also before it is loaded.
+     *
+     * @return bool
+     */
+    function wisecampaign_is_pro_active()
+    {
+        return is_plugin_active('wisecampaign-pro/wisecampaign-pro.php');
+    }
+}
+
+if (!function_exists('wisecampaign_fs') && !wisecampaign_is_pro_active()) {
+    /**
+     * Freemius SDK instance: opt-in usage statistics and the deactivation form.
+     *
+     * wiseCampaign Pro is the same Freemius product and starts the SDK itself, so this is for sites
+     * without Pro. The ID and the slug must stay the same in both plugins: the SDK finds a site's saved
+     * data by them. The slug must also differ from this plugin's folder name, or the SDK would answer
+     * WordPress' requests for the free plugin with Pro.
+     *
+     * This function must stay in this file: the SDK finds the plugin's main file from its caller.
+     *
+     * @return Freemius
+     */
+    function wisecampaign_fs()
+    {
+        global $wisecampaign_fs;
+
+        if (!isset($wisecampaign_fs)) {
+            // Loaded here and not by Composer: Composer runs a package's file once per request, so it
+            // would skip the copy of the SDK in wiseCampaign Pro, and the SDK has to see every copy to
+            // use the newest one.
+            require_once plugin_dir_path(__FILE__) . 'vendor/freemius/wordpress-sdk/start.php';
+
+            $wisecampaign_fs = fs_dynamic_init([
+                'id' => '16081',
+                'slug' => 'wisecampaign-pro',
+                'premium_slug' => 'wisecampaign-pro',
+                'type' => 'plugin',
+                'public_key' => 'pk_a5026ba144935f1bb0b7cc7a57a70',
+                'is_premium' => false,
+                'has_premium_version' => false,
+                'has_addons' => false,
+                'has_paid_plans' => false,
+                'is_org_compliant' => true,
+                // Pro runs next to this plugin. Without this, the SDK turns one of them off.
+                'parallel_activation' => [
+                    'enabled' => true,
+                    'premium_version_basename' => 'wisecampaign-pro/wisecampaign-pro.php',
+                ],
+                'menu' => [
+                    'slug' => 'wisecampaign_getting_started',
+                    'account' => false,
+                    'contact' => false,
+                    'support' => false,
+                    'pricing' => false,
+                    'affiliation' => false,
+                ],
+            ]);
+        }
+
+        return $wisecampaign_fs;
+    }
+
+    wisecampaign_fs();
+    // The SDK replaces our uninstall hook with its own when the plugin is deactivated
+    wisecampaign_fs()->add_action('after_uninstall', ['WISECAMPAIGN\\Classes\\Uninstaller', 'run']);
+}
+\WISECAMPAIGN\Classes\OptIn::getInstance();
+
 // Modules turned off on the Getting Started page are not loaded at all.
 use WISECAMPAIGN\Classes\Modules;
 
@@ -194,19 +265,10 @@ class Wisecampaign
         $this->include_require_files();
         $this->register_classes();
         $this->register_hooks();
-        $this->appsero_init_tracker_wisecampaign();
 
         add_action('plugins_loaded', function () {
             do_action('wisecampaign_loaded');
         });
-    }
-
-    public function appsero_init_tracker_wisecampaign()
-    {
-        $client = new Appsero\Client('78f49ac6-4577-4712-b9b4-2dc7a67a07f2', 'wiseCampaign', __FILE__);
-
-        // Active insights
-        $client->insights()->init();
     }
 
     private function include_require_files()
@@ -366,7 +428,7 @@ class Wisecampaign
 
     public static function uninstall()
     {
-        require_once plugin_dir_path(__FILE__) . 'uninstall.php';
+        \WISECAMPAIGN\Classes\Uninstaller::run();
     }
 
     function wise_campaign_deactivate()

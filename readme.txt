@@ -4,7 +4,7 @@ Tags: side cart, countdown timer, exit intent popup, points and rewards, free sh
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.4.0
+Stable tag: 2.5.0
 WC requires at least: 4.0
 WC tested up to: 11.4
 License: GPLv2 or later
@@ -332,15 +332,14 @@ A. None at all. Everything is managed through an intuitive WordPress dashboard a
 
 wiseCampaign connects to the outside services below. Nothing else leaves your site: every font the plugin uses is bundled with it, and no file is loaded from a CDN.
 
-**Appsero (usage statistics, opt-in)**
-wiseCampaign uses the Appsero SDK to learn which WordPress and PHP versions its users run. An admin notice asks first.
+**Freemius (usage statistics, opt-in)**
+wiseCampaign uses the Freemius SDK to learn which WordPress and PHP versions its users run, and to send product emails. A screen asks first when you activate the plugin.
 
-* If you click "Allow", the plugin sends this to api.appsero.com once a week: your site URL and name, the admin email address and name, your WordPress version, language and active theme, PHP, MySQL and web server details, the number of users and plugins, and the plugin version.
-* To include your server's IP address, it asks icanhazip.com (run by Cloudflare) for that address, also only after you click "Allow".
-* If you click "No thanks", only an anonymous note that you said no is sent.
-* When you deactivate the plugin, a form asks why. If you choose a reason and submit it, the reason is sent with the details listed above. Click "Skip & Deactivate" to send nothing.
+* If you click "Allow & Continue", the plugin sends this to Freemius (wp.freemius.com and api.freemius.com): your name and email address, your site URL and name, your WordPress, PHP and SDK versions, language, the plugin version, when it is activated, deactivated or deleted, and the list of your plugins and themes. The screen shows this list, and you can turn parts of it off there. The data is refreshed about once a day.
+* If you click "Skip", nothing is sent. You can opt in or out later from the Plugins page.
+* When you deactivate the plugin, a form may ask why. Your reason is sent only if you submit it.
 
-Appsero: [Terms and Conditions](https://appsero.com/terms-and-conditions/), [Privacy Policy](https://appsero.com/privacy-policy/). icanhazip.com (Cloudflare): [Website Terms](https://www.cloudflare.com/website-terms/), [Privacy Policy](https://www.cloudflare.com/privacypolicy/).
+Freemius: [Terms of Service](https://freemius.com/terms/), [Privacy Policy](https://freemius.com/privacy/).
 
 **YouTube (tutorial video in the admin)**
 The Getting Started page has a tutorial video. It loads from youtube.com only after you click play, and then YouTube receives your IP address and browser details. Storefront visitors never load it. YouTube: [Terms of Service](https://www.youtube.com/t/terms), [Google Privacy Policy](https://policies.google.com/privacy).
@@ -355,6 +354,9 @@ Module data stays in your own WordPress database and is never sent to third-part
 * Fonts bundled for the admin screens, the banner and the Sales Notification popup (assets/fonts): Inter, Poppins, Roboto, Open Sans and Lato, all SIL Open Font License 1.1, from Fontsource.
 
 == Changelog ==
+= v2.5.0 =
+- Changed: Usage statistics now go through Freemius instead of Appsero, and only if you allow them. An earlier answer to Appsero is not carried over.
+
 = v2.4.0 =
 - Added: Discount Manager is now in the free plugin. Simple discounts take a percentage or fixed amount off chosen products, chosen categories or the whole store, with sale badges, product page and cart notices, and a countdown for scheduled offers. wiseCampaign Pro adds the six other discount types.
 - Added: WiseVideo Commerce is now in the free plugin: product videos in the WooCommerce product gallery as a carousel, grid or stacked list, with a Buy Now card on phones. wiseCampaign Pro adds the vertical video reels.
@@ -584,6 +586,9 @@ Module data stays in your own WordPress database and is never sent to third-part
 - Initial release
 
 == Upgrade Notice ==
+
+= 2.5.0 =
+Optional usage statistics move from Appsero to Freemius. Nothing is sent unless you opt in, and every feature works as before.
 
 = 2.4.0 =
 Discount Manager, WiseVideo Commerce and Product Table are now free (basic versions). Pro options moved into wiseCampaign Pro: if you use Pro, update it to 2.4.0 as well, or its features stay hidden.
