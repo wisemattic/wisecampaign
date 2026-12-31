@@ -15,6 +15,20 @@
     }
   ],
   "require": {
-    "appsero/client": "^2.0"
-  }
+    "freemius/wordpress-sdk": "2.13.5"
+  },
+  "repositories": [
+    {
+      "type": "package",
+      "package": {
+        "name": "freemius/wordpress-sdk",
+        "version": "2.13.5",
+        "license": "GPL-3.0-only",
+        "dist": {
+          "type": "zip",
+          "url": "https://api.github.com/repos/Freemius/wordpress-sdk/zipball/0875c4ee3c941572f44d60cb2a687c54295db3d7"
+        }
+      }
+    }
+  ]
 }

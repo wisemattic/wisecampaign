@@ -95,6 +95,11 @@ class ModuleManager
      */
     public function enqueue_module_assets($hook)
     {
+        // The Freemius opt-in screen replaces the page, so there is nothing for the app to load into
+        if (\WISECAMPAIGN\Classes\OptIn::is_showing()) {
+            return;
+        }
+
         foreach ($this->modules as $id => $module) {
             // Check if we are on this module's admin page
             if (strpos($hook, $module['menu_slug']) === false) {
